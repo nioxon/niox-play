@@ -1,0 +1,476 @@
+{
+	"info": {
+		"name": "NioxPlay Vue App API",
+		"description": "Complete API Endpoints for the Vue Frontend Integration.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "1. Settings & Core",
+			"item": [
+				{
+					"name": "API Index",
+					"request": {
+						"method": "GET",
+						"url": { "raw": "{{base_url}}/", "host": ["{{base_url}}"], "path": [""] }
+					}
+				},
+				{
+					"name": "App Details",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/app_details", "host": ["{{base_url}}"], "path": ["app_details"] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [ { "key": "data", "value": "{\"user_id\":\"1\"}", "type": "text" } ]
+						}
+					}
+				},
+				{
+					"name": "Player Settings",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/player_settings", "host": ["{{base_url}}"], "path": ["player_settings"] },
+						"body": { "mode": "formdata", "formdata": [ { "key": "data", "value": "{}", "type": "text" } ] }
+					}
+				},
+				{
+					"name": "Payment Settings",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/payment_settings", "host": ["{{base_url}}"], "path": ["payment_settings"] },
+						"body": { "mode": "formdata", "formdata": [ { "key": "data", "value": "{}", "type": "text" } ] }
+					}
+				}
+			]
+		},
+		{
+			"name": "2. Authentication & Profile",
+			"item": [
+				{
+					"name": "Login",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/login", "host": ["{{base_url}}"], "path": ["login"] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{ "key": "phone", "value": "1234567890", "type": "text" },
+								{ "key": "otp", "value": "123456", "type": "text" }
+						
+							]
+						}
+					}
+				},
+				{
+					"name": "Sign Up",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/signup", "host": ["{{base_url}}"], "path": ["signup"] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{ "key": "name", "value": "John Doe", "type": "text" },
+								{ "key": "phone", "value": "1234567890", "type": "text" },
+								{ "key": "email", "value": "user@example.com", "type": "text" }
+							]
+						}
+					}
+				},
+				
+				{
+					"name": "Forgot Password",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/forgot_password", "host": ["{{base_url}}"], "path": ["forgot_password"] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [ { "key": "data", "value": "{\"email\":\"user@example.com\"}", "type": "text" } ]
+						}
+					}
+				},
+				
+				{
+					"name": "Profile",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/profile", "host": ["{{base_url}}"], "path": ["profile"] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [ { "key": "data", "value": "{\"user_id\":\"1\"}", "type": "text" } ]
+						}
+					}
+				},
+				{
+					"name": "Update Profile",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/profile_update", "host": ["{{base_url}}"], "path": ["profile_update"] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{ "key": "data", "value": "{\"user_id\":\"1\", \"name\":\"John Doe\", \"email\":\"user@example.com\", \"phone\":\"+123456789\", \"password\":\"\"}", "type": "text" },
+								{ "key": "user_image", "type": "file", "src": [] }
+							]
+						}
+					}
+				},
+				{
+					"name": "Logout",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/logout", "host": ["{{base_url}}"], "path": ["logout"] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [ { "key": "data", "value": "{\"user_id\":\"1\", \"user_session_name\":\"session_hash_here\"}", "type": "text" } ]
+						}
+					}
+				},
+				{
+					"name": "Account Delete",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/account_delete", "host": ["{{base_url}}"], "path": ["account_delete"] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [ { "key": "data", "value": "{\"user_id\":\"1\", \"user_session_name\":\"session_hash_here\"}", "type": "text" } ]
+						}
+					}
+				},
+				{
+					"name": "User Device Limit Reached",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/user_device_limit_reached?user_id=1&plan_id=2",
+							"host": ["{{base_url}}"],
+							"path": ["user_device_limit_reached"],
+							"query": [
+								{ "key": "user_id", "value": "1" },
+								{ "key": "plan_id", "value": "2" }
+							]
+						}
+					}
+				},
+				{
+					"name": "User Active Device List",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{base_url}}/user_active_device_list?user_id=1",
+							"host": ["{{base_url}}"],
+							"path": ["user_active_device_list"],
+							"query": [
+								{ "key": "user_id", "value": "1" }
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "3. Home & Catalog Filters",
+			"item": [
+				{
+					"name": "Home",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/home", "host": ["{{base_url}}"], "path": ["home"] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [ { "key": "data", "value": "{\"user_id\":\"1\"}", "type": "text" } ]
+						}
+					}
+				},
+				{
+					"name": "Home Collections",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/home_collections", "host": ["{{base_url}}"], "path": ["home_collections"] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [ { "key": "data", "value": "{\"id\":\"1\"}", "type": "text" } ]
+						}
+					}
+				},
+				{
+					"name": "Languages",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/languages", "host": ["{{base_url}}"], "path": ["languages"] },
+						"body": { "mode": "formdata", "formdata": [ { "key": "data", "value": "{}", "type": "text" } ] }
+					}
+				},
+				{
+					"name": "Genres",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/genres", "host": ["{{base_url}}"], "path": ["genres"] },
+						"body": { "mode": "formdata", "formdata": [ { "key": "data", "value": "{}", "type": "text" } ] }
+					}
+				},
+				{
+					"name": "Search",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/search", "host": ["{{base_url}}"], "path": ["search"] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [ { "key": "data", "value": "{\"search_text\":\"action\"}", "type": "text" } ]
+						}
+					}
+				},
+				{
+					"name": "Language, Genre & Cat List",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/lang_genre_cat_list", "host": ["{{base_url}}"], "path": ["lang_genre_cat_list"] },
+						"body": { "mode": "formdata", "formdata": [ { "key": "data", "value": "{}", "type": "text" } ] }
+					}
+				}
+			]
+		},
+		{
+			"name": "4. Movies & Shows",
+			"item": [
+				{
+					"name": "Movies",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/movies?page=1", "host": ["{{base_url}}"], "path": ["movies"], "query": [{"key":"page","value":"1"}] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [ { "key": "data", "value": "{\"filter\":\"new\"}", "type": "text" } ]
+						}
+					}
+				},
+				{
+					"name": "Movies Filter",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/movies_filter?page=1", "host": ["{{base_url}}"], "path": ["movies_filter"], "query": [{"key":"page","value":"1"}] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [ { "key": "data", "value": "{\"filter\":\"old\", \"lang_id\":\"1\", \"genre_id\":\"1,2\"}", "type": "text" } ]
+						}
+					}
+				},
+				{
+					"name": "Movies Details",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/movies_details", "host": ["{{base_url}}"], "path": ["movies_details"] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [ { "key": "data", "value": "{\"user_id\":\"1\", \"movie_id\":\"10\"}", "type": "text" } ]
+						}
+					}
+				},
+				{
+					"name": "Shows",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/shows?page=1", "host": ["{{base_url}}"], "path": ["shows"], "query": [{"key":"page","value":"1"}] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [ { "key": "data", "value": "{\"filter\":\"new\"}", "type": "text" } ]
+						}
+					}
+				},
+				{
+					"name": "Shows Filter",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/shows_filter?page=1", "host": ["{{base_url}}"], "path": ["shows_filter"], "query": [{"key":"page","value":"1"}] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [ { "key": "data", "value": "{\"filter\":\"alpha\", \"lang_id\":\"1\", \"genre_id\":\"2\"}", "type": "text" } ]
+						}
+					}
+				},
+				{
+					"name": "Show Details",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/show_details", "host": ["{{base_url}}"], "path": ["show_details"] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [ { "key": "data", "value": "{\"show_id\":\"5\"}", "type": "text" } ]
+						}
+					}
+				},
+				{
+					"name": "Seasons",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/seasons", "host": ["{{base_url}}"], "path": ["seasons"] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [ { "key": "data", "value": "{\"show_id\":\"5\"}", "type": "text" } ]
+						}
+					}
+				},
+				{
+					"name": "Episodes",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/episodes", "host": ["{{base_url}}"], "path": ["episodes"] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [ { "key": "data", "value": "{\"user_id\":\"1\", \"season_id\":\"3\"}", "type": "text" } ]
+						}
+					}
+				},
+				{
+					"name": "Episodes Recently Watched",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/episodes_recently_watched", "host": ["{{base_url}}"], "path": ["episodes_recently_watched"] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [ { "key": "data", "value": "{\"user_id\":\"1\", \"episode_id\":\"12\"}", "type": "text" } ]
+						}
+					}
+				},
+				{
+					"name": "Actor Details",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/actor_details", "host": ["{{base_url}}"], "path": ["actor_details"] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [ { "key": "data", "value": "{\"a_id\":\"1\"}", "type": "text" } ]
+						}
+					}
+				},
+				{
+					"name": "Director Details",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/director_details", "host": ["{{base_url}}"], "path": ["director_details"] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [ { "key": "data", "value": "{\"d_id\":\"2\"}", "type": "text" } ]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "5. Masala (Short Videos)",
+			"item": [
+				{
+					"name": "Masala",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/masala?page=1", "host": ["{{base_url}}"], "path": ["masala"], "query": [{"key":"page","value":"1"}] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [ { "key": "data", "value": "{\"filter\":\"rand\"}", "type": "text" } ]
+						}
+					}
+				},
+				{
+					"name": "Masala Filter",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/masala_filter?page=1", "host": ["{{base_url}}"], "path": ["masala_filter"], "query": [{"key":"page","value":"1"}] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [ { "key": "data", "value": "{\"filter\":\"new\", \"lang_id\":\"\", \"genre_id\":\"\"}", "type": "text" } ]
+						}
+					}
+				},
+				{
+					"name": "Masala Details",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/masala_details", "host": ["{{base_url}}"], "path": ["masala_details"] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [ { "key": "data", "value": "{\"masala_id\":\"1\"}", "type": "text" } ]
+						}
+					}
+				},
+				{
+					"name": "Masala Seasons",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/masala_seasons", "host": ["{{base_url}}"], "path": ["masala_seasons"] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [ { "key": "data", "value": "{\"masala_id\":\"1\"}", "type": "text" } ]
+						}
+					}
+				},
+				{
+					"name": "Masala Episodes",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/masala_episodes", "host": ["{{base_url}}"], "path": ["masala_episodes"] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [ { "key": "data", "value": "{\"user_id\":\"1\", \"season_id\":\"1\"}", "type": "text" } ]
+						}
+					}
+				},
+				{
+					"name": "Masala Episodes Recently Watched",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/masala_episodes_recently_watched", "host": ["{{base_url}}"], "path": ["masala_episodes_recently_watched"] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [ { "key": "data", "value": "{\"user_id\":\"1\", \"episode_id\":\"1\"}", "type": "text" } ]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "6. Watchlist",
+			"item": [
+				{
+					"name": "My Watchlist",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/my_watchlist", "host": ["{{base_url}}"], "path": ["my_watchlist"] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [ { "key": "data", "value": "{\"user_id\":\"1\"}", "type": "text" } ]
+						}
+					}
+				},
+				{
+					"name": "Add to Watchlist",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/watchlist_add", "host": ["{{base_url}}"], "path": ["watchlist_add"] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [ { "key": "data", "value": "{\"user_id\":\"1\", \"post_id\":\"10\", \"post_type\":\"Movies\"}", "type": "text" } ]
+						}
+					}
+				},
+				{
+					"name": "Remove from Watchlist",
+					"request": {
+						"method": "POST",
+						"url": { "raw": "{{base_url}}/watchlist_remove", "host": ["{{base_url}}"], "path": ["watchlist_remove"] },
+						"body": {
+							"mode": "formdata",
+							"formdata": [ { "key": "data", "value": "{\"user_id\":\"1\", \"post_id\":\"10\", \"post_type\":\"Movies\"}", "type": "text" } ]
+						}
+					}
+				}
+			]
+		}
+	],
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "https://nioxott.test/api/v1",
+			"type": "string"
+		}
+	]
+}

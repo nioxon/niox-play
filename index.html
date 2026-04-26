@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.ico" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>nioxplayapp</title>
+  </head>
+  <body>
+    <div id="app">
+      <!-- Pre-mount Splash Screen -->
+      <style>
+        body {
+          margin: 0;
+          background-color: #090a0f;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          height: 100vh;
+          font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+        .splash-logo {
+          font-size: 2.5rem;
+          font-weight: 900;
+          letter-spacing: 0.1em;
+          background: linear-gradient(to bottom, #60a5fa, #2563eb);
+          -webkit-background-clip: text;
+          color: transparent;
+          animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+          margin-bottom: 1.5rem;
+          text-align: center;
+        }
+        @keyframes pulse {
+          0%, 100% { opacity: 1; filter: drop-shadow(0 0 10px rgba(59, 130, 246, 0.5)); }
+          50% { opacity: 0.5; filter: drop-shadow(0 0 0px rgba(59, 130, 246, 0)); }
+        }
+      </style>
+      <div style="display: flex; flex-direction: column; align-items: center;">
+        <div class="splash-logo">NIOXPLAY</div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

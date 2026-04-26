@@ -1,0 +1,291 @@
+<script setup>
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import WatchlistService from '@/services/watchlist.service'
+import { useAuth } from '@/store/useAuth'
+
+const props = defineProps({
+  bannerData: {
+    type: Array,
+    default: () => []
+  },
+  loading: {
+    type: Boolean,
+    default: false
+  }
+})
+
+const router = useRouter()
+const { userId } = useAuth()
+
+const currentIndex = ref(0)
+const currentShow = computed(() => props.bannerData[currentIndex.value] || {})
+const isVisible = ref(false)
+const isWatchlistLoading = ref(false)
+
+const videoRef = ref(null)
+const isMuted = ref(true)
+const isVideoLoaded = ref(false)
+
+let interval
+let fadeTimeout
+
+const nextShow = () => {
+  isVisible.value = false
+  clearTimeout(fadeTimeout)
+  fadeTimeout = setTimeout(() => {
+    if (props.bannerData.length === 0) return
+    currentIndex.value = (currentIndex.value + 1) % props.bannerData.length
+    isVisible.value = true
+  }, 400) // Snappier transition
+}
+
+const prevShow = () => {
+  isVisible.value = false
+  clearTimeout(fadeTimeout)
+  fadeTimeout = setTimeout(() => {
+    if (props.bannerData.length === 0) return
+    currentIndex.value = (currentIndex.value - 1 + props.bannerData.length) % props.bannerData.length
+    isVisible.value = true
+  }, 400)
+}
+
+const nextShowManual = () => {
+  nextShow()
+  if (isMuted.value) setAutoPlay()
+}
+
+const prevShowManual = () => {
+  prevShow()
+  if (isMuted.value) setAutoPlay()
+}
+
+const setAutoPlay = () => {
+  clearInterval(interval)
+  if (isMuted.value) {
+    interval = setInterval(nextShow, 12000)
+  }
+}
+
+const setIndicator = (index) => {
+  if (index === currentIndex.value) return
+  clearInterval(interval)
+  clearTimeout(fadeTimeout)
+  isVisible.value = false
+  fadeTimeout = setTimeout(() => {
+    currentIndex.value = index
+    isVisible.value = true
+    setAutoPlay()
+  }, 400)
+}
+
+const toggleMute = () => {
+  isMuted.value = !isMuted.value
+  if (!isMuted.value) {
+    // Pause autoplay carousel when the user actively unmutes to watch the trailer
+    clearInterval(interval)
+  } else {
+    // Resume autoplay when muted
+    setAutoPlay()
+  }
+}
+
+watch(currentIndex, () => {
+  isVideoLoaded.value = false
+})
+
+// Touch (Swipe) Gestures
+let touchStartX = 0
+const handleTouchStart = (e) => { 
+  touchStartX = e.changedTouches[0].screenX 
+}
+
+const handleTouchEnd = (e) => {
+  const touchEndX = e.changedTouches[0].screenX
+  if (touchStartX - touchEndX > 50) nextShowManual() // Swiped left
+  else if (touchEndX - touchStartX > 50) prevShowManual() // Swiped right
+}
+
+onMounted(() => {
+  // Slight delay ensures the transition triggers after the initial render
+  setTimeout(() => {
+    isVisible.value = true
+  }, 100)
+  setAutoPlay()
+})
+
+const navigateToWatch = () => {
+  const show = currentShow.value
+  if (!show) return
+  if (show.type === 'show') router.push(`/watch-show/${show.id}`)
+  else if (show.type === 'masala') router.push(`/masala-show/${show.id}`)
+  else router.push(`/watch-movie/${show.id || 1}`)
+}
+
+const toggleWatchlist = async () => {
+  const show = currentShow.value
+  if (!show || isWatchlistLoading.value) return
+  
+  if (!userId.value) {
+    router.push('/login')
+    return
+  }
+
+  isWatchlistLoading.value = true
+  const postType = show.type === 'show' ? 'Shows' : 'Movies'
+  
+  try {
+    if (show.inWatchlist) {
+      await WatchlistService.removeFromWatchlist(userId.value, show.id, postType)
+      show.inWatchlist = false
+    } else {
+      await WatchlistService.addToWatchlist(userId.value, show.id, postType)
+      show.inWatchlist = true
+    }
+  } catch (error) {
+    if (error.response?.status === 401) {
+      router.push('/login')
+    }
+    console.error('Failed to toggle watchlist:', error)
+  } finally {
+    isWatchlistLoading.value = false
+  }
+}
+
+onUnmounted(() => {
+  clearInterval(interval)
+  clearTimeout(fadeTimeout)
+})
+</script>
+
+<template>
+  <div 
+    class="relative w-full h-[65vh] md:h-[80vh] lg:h-[85vh] flex items-end md:items-center pb-24 md:pb-20 overflow-hidden group/hero"
+    @touchstart="handleTouchStart"
+    @touchend="handleTouchEnd"
+  >
+  
+    <!-- Manual Navigation Arrows (Desktop) -->
+    <button @click="prevShowManual" class="absolute left-4 top-1/2 -translate-y-1/2 z-40 p-3 rounded-full bg-black/20 hover:bg-white/20 text-white backdrop-blur-md opacity-0 group-hover/hero:opacity-100 transition-all duration-300 hover:scale-110 hidden md:block border border-white/10 hover:border-white/30 shadow-2xl">
+      <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"></path></svg>
+    </button>
+    <button @click="nextShowManual" class="absolute right-4 top-1/2 -translate-y-1/2 z-40 p-3 rounded-full bg-black/20 hover:bg-white/20 text-white backdrop-blur-md opacity-0 group-hover/hero:opacity-100 transition-all duration-300 hover:scale-110 hidden md:block border border-white/10 hover:border-white/30 shadow-2xl">
+      <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"></path></svg>
+    </button>
+
+    
+
+    <!-- Background Image -->
+    <div class="absolute inset-0 bg-[#090a0f]">
+      <div class="absolute inset-0 transition-opacity duration-500 ease-in-out" :class="isVisible ? 'opacity-100' : 'opacity-0'">
+        <!-- Video Trailer (Fades in when ready) -->
+        <video
+          ref="videoRef"
+          :key="'vid-' + currentShow.id"
+          class="absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-1000 ease-in-out"
+          :class="isVideoLoaded ? 'opacity-100' : 'opacity-0'"
+          :src="currentShow.trailer || 'https://storage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4'"
+          autoplay
+          loop
+          playsinline
+          :muted="isMuted"
+          @playing="isVideoLoaded = true"
+        ></video>
+        
+        <!-- Poster Thumbnail (Fades out seamlessly when video plays) -->
+        <img 
+          :key="'img-' + currentShow.id"
+          :src="currentShow.image" 
+          :alt="currentShow.title" 
+          class="absolute inset-0 w-full h-full object-cover object-top transform transition-all duration-[15000ms] ease-out" 
+          :class="[isVisible ? 'scale-105' : 'scale-100', isVideoLoaded ? 'opacity-0' : 'opacity-90']" 
+        />
+      </div>
+      <!-- Gradients for blending -->
+      <div class="absolute inset-0 bg-gradient-to-r from-[#090a0f] via-[#090a0f]/70 to-transparent hidden md:block w-3/4"></div>
+      <div class="absolute inset-0 bg-gradient-to-t from-[#090a0f] via-[#090a0f]/30 to-transparent"></div>
+      <div class="absolute bottom-0 w-full h-48 md:h-64 bg-gradient-to-t from-[#090a0f] via-[#090a0f]/95 to-transparent"></div>
+    </div>
+
+    <!-- Content -->
+    <div class="relative z-10 px-4 md:px-12 w-full max-w-3xl md:mt-20 flex flex-col items-center md:items-start text-center md:text-left">
+      
+      <!-- Ultra Pro Trending Badge -->
+      <div class="inline-flex items-center space-x-2 bg-white/10 backdrop-blur-xl border border-white/10 shadow-[0_0_20px_rgba(0,0,0,0.5)] rounded-full px-3 py-1 mb-4 md:mb-5 text-white text-[10px] md:text-[11px] font-black uppercase tracking-widest drop-shadow-lg transition-all duration-700 transform" :class="isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'">
+         <span class="text-blue-500 animate-pulse mr-1">●</span> Trending #{{ currentIndex + 1 }}
+      </div>
+
+      <!-- OTT Meta Tags -->
+      <div class="flex items-center space-x-2 md:space-x-3 text-[11px] md:text-[15px] font-bold text-gray-400 mb-3 md:mb-5 tracking-wide drop-shadow-md transition-all duration-700 transform" :class="isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'">
+        <span class="text-white/90" v-if="currentShow.year">{{ currentShow.year }}</span>
+        <span class="w-1 h-1 rounded-full bg-gray-500" v-if="currentShow.year && currentShow.seasons"></span>
+        <span class="text-white/90" v-if="currentShow.seasons">{{ currentShow.seasons }}</span>
+        <span class="w-1 h-1 rounded-full bg-gray-500"></span>
+        <span class="px-1.5 py-0.5 bg-white/20 rounded-md text-white text-[10px] md:text-xs">{{ currentShow.rating }}</span>
+        <span class="w-1 h-1 rounded-full bg-gray-500"></span>
+        <span class="text-white/90">{{ currentShow.quality }}</span>
+      </div>
+      <h1 class="text-5xl md:text-7xl lg:text-[6rem] font-black mb-4 md:mb-6 drop-shadow-[0_10px_20px_rgba(0,0,0,0.8)] tracking-tighter text-transparent bg-clip-text bg-gradient-to-b from-white to-gray-400 leading-none transition-all duration-700 delay-150 transform" :class="isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'">
+        {{ currentShow.title }}
+      </h1>
+      <p class="text-gray-300 text-sm md:text-lg mb-8 md:mb-10 line-clamp-3 md:line-clamp-4 drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)] px-2 md:px-0 font-medium leading-relaxed max-w-xl transition-all duration-700 delay-300 transform" :class="isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'">
+        {{ currentShow.description }}
+      </p>
+      <div class="flex flex-wrap items-center justify-center md:justify-start gap-4 w-full md:w-auto px-4 md:px-0 transition-all duration-700 delay-500 transform" :class="isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'">
+        <button @click="navigateToWatch" class="w-full md:w-auto justify-center bg-white hover:bg-gray-200 text-black px-8 py-3.5 md:py-4 rounded-xl font-black text-sm md:text-lg flex items-center shadow-[0_0_30px_rgba(255,255,255,0.3)] hover:shadow-[0_0_40px_rgba(255,255,255,0.5)] hover:-translate-y-1 transition-all group">
+          <svg class="w-5 h-5 md:w-6 md:h-6 mr-2 transition-transform duration-300 group-hover:scale-110" fill="currentColor" viewBox="0 0 20 20"><path d="M4 4l12 6-12 6V4z"></path></svg>
+          Watch Now
+        </button>
+        <button @click="toggleWatchlist" :disabled="isWatchlistLoading" class="w-full md:w-auto justify-center bg-white/20 hover:bg-white/30 backdrop-blur-xl text-white px-8 py-3.5 md:py-4 rounded-xl font-bold text-sm md:text-lg hover:-translate-y-1 transition-all border border-white/20 hover:border-white/50 shadow-[0_0_20px_rgba(0,0,0,0.5)] flex items-center disabled:opacity-50">
+          <svg v-if="!currentShow.inWatchlist" class="w-5 h-5 md:w-6 md:h-6 mr-2" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
+          <svg v-else class="w-5 h-5 md:w-6 md:h-6 mr-2 text-green-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg>
+          {{ currentShow.inWatchlist ? 'Added to Watchlist' : 'Add to Watchlist' }}
+        </button>
+      </div>
+    </div>
+    
+    <!-- Trailer Controls & Maturity Rating (Netflix/Hotstar Style) -->
+    <div class="absolute bottom-28 md:bottom-32 right-0 z-40 flex items-center justify-end space-x-4 transition-all duration-700 delay-700 transform" :class="isVisible ? 'opacity-100 translate-x-0' : 'opacity-0 translate-x-8'">
+      <!-- Mute/Unmute Toggle -->
+      <button @click.stop="toggleMute" class="p-2.5 md:p-3 rounded-full bg-black/20 hover:bg-white/20 backdrop-blur-xl border border-white/30 text-white transition-all shadow-[0_0_20px_rgba(0,0,0,0.5)] hover:scale-110 group hidden md:block">
+        <svg v-if="isMuted" class="w-4 h-4 md:w-5 md:h-5 opacity-70 group-hover:opacity-100 transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"></path>
+        </svg>
+        <svg v-else class="w-4 h-4 md:w-5 md:h-5 opacity-70 group-hover:opacity-100 transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+        </svg>
+      </button>
+      
+      <!-- Maturity Rating Box -->
+      <div class="bg-black/40 backdrop-blur-md border-l-[3px] md:border-l-4 border-white text-white/90 text-xs md:text-sm font-bold px-3 py-1.5 md:px-4 md:py-2 rounded-l-md shadow-lg flex items-center">
+        {{ currentShow.rating }}
+      </div>
+    </div>
+
+    <!-- Carousel Indicators -->
+    <div class="absolute bottom-6 md:bottom-8 right-4 md:right-12 z-40 flex space-x-2 md:space-x-3 items-center">
+      <button
+        v-for="(show, index) in bannerData"
+        :key="index"
+        @click="setIndicator(index)"
+        class="relative overflow-hidden rounded-full transition-all duration-500 shadow-md"
+        :class="currentIndex === index ? 'w-8 md:w-12 h-1.5 md:h-2 bg-white/30' : 'w-1.5 h-1.5 md:w-2 md:h-2 bg-white/40 hover:bg-white/70'"
+      >
+        <!-- Filling progress bar for active item -->
+        <div v-if="currentIndex === index && isMuted" class="absolute top-0 left-0 h-full bg-white animate-progress" style="animation-duration: 12s;"></div>
+        <div v-else-if="currentIndex === index && !isMuted" class="absolute top-0 left-0 h-full w-full bg-white"></div>
+      </button>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+@keyframes progress {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+.animate-progress {
+  animation: progress linear forwards;
+}
+</style>
