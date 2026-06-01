@@ -7,8 +7,8 @@ export function useAdsEngine(adType, options = {}) {
   const adVideoRef = ref(null)
   const currentAd = ref(null)
   
-  // Mid-roll intervals (seconds) based on content type
-  const interval = adType === 'masala' ? 60 : (adType === 'show' ? 900 : 300)
+  // Mid-roll intervals (seconds) based on content type (180s / 3m for premium movie/show ad rotation)
+  const interval = adType === 'masala' ? 60 : 180
   const nextAdTime = ref(interval)
   let adTimer = null
 

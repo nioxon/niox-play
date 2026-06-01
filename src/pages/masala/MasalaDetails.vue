@@ -34,7 +34,7 @@ const fetchMasalaDetails = async () => {
     masala.value = {
       id: details.masala_id || details.id || details.video_id || id,
       title: details.masala_name || details.masala_title || details.title || details.video_title || details.movie_title || 'Untitled',
-      image: details.masala_poster || details.masala_image || details.image || details.video_image || details.movie_poster || details.poster || details.slider_image || 'https://nioxott.test/admin_assets/images/placeholder.png',
+      image: details.masala_poster || details.masala_image || details.image || details.video_image || details.movie_poster || details.poster || details.slider_image || '/assets/placeholder.png',
       description: decodeHtml(details.masala_info || details.description || details.masala_description),
       views: details.views || 'Trending'
     }
@@ -42,7 +42,7 @@ const fetchMasalaDetails = async () => {
     relatedMasala.value = (details.related_masalas || details.related_masala || details.related_movies || details.related_videos || []).map(m => ({
       id: m.masala_id || m.movie_id || m.video_id || m.id,
       title: m.masala_name || m.masala_title || m.movie_title || m.video_title || m.title || 'Untitled',
-      image: m.masala_poster || m.masala_image || m.movie_poster || m.video_image || m.image || m.poster || m.slider_image || 'https://nioxott.test/admin_assets/images/placeholder.png',
+      image: m.masala_poster || m.masala_image || m.movie_poster || m.video_image || m.image || m.poster || m.slider_image || '/assets/placeholder.png',
     }))
 
     // If season_list is provided in the details response, use it directly!
@@ -132,7 +132,7 @@ watch(selectedSeason, fetchEpisodes)
       <!-- Vertical Poster (9:16 Aspect Ratio) -->
       <div class="relative w-[280px] sm:w-[320px] md:w-[380px] flex-shrink-0 rounded-2xl overflow-hidden shadow-[0_0_50px_rgba(249,115,22,0.3)] group border border-white/10 bg-[#1a1c23]">
         <div class="aspect-[9/16] relative">
-          <img :src="masala.image" :alt="masala.title" @error="e => e.target.src='https://nioxott.test/admin_assets/images/placeholder.png'" class="absolute inset-0 w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-700" />
+          <img :src="masala.image" :alt="masala.title" @error="e => e.target.src='/assets/placeholder.png'" class="absolute inset-0 w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-700" />
           <!-- Top Gradient for Header Visibility -->
           <div class="absolute top-0 inset-x-0 h-24 bg-gradient-to-b from-black/60 to-transparent"></div>
           <!-- Bottom Gradient -->

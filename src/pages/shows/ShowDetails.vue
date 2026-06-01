@@ -34,7 +34,8 @@ const fetchShowDetails = async () => {
     
     show.value = {
       id: data.show_id || data.id || id,
-      title: data.show_title || data.title || '',
+      slug: data.show_slug || data.slug || '',
+      title: data.show_name || data.show_title || data.title || '',
       image: data.show_image || data.show_poster || data.image || '',
       description: decodeHtml(data.description || data.show_description),
       year: data.release_date ? data.release_date.split(' ').pop() : '',
@@ -47,12 +48,17 @@ const fetchShowDetails = async () => {
 
     relatedShows.value = (data.related_shows || []).map(s => ({
       id: s.show_id,
-      title: s.show_title,
+      slug: s.show_slug || s.slug || '',
+      title: s.show_name || s.show_title || s.title || '',
       image: s.show_poster || s.show_image,
       match: s.show_access
     }))
 
     await fetchSeasons(id)
+
+    if (show.value.slug && String(id) !== String(show.value.slug)) {
+      router.replace(`/shows/details/${show.value.slug}`)
+    }
   } catch (error) {
     console.error('Failed to fetch Show details:', error)
   } finally {
@@ -84,6 +90,7 @@ const fetchEpisodes = async () => {
     const data = response?.Niox_Play_App || []
     episodes.value = (Array.isArray(data) ? data : []).map((ep, index) => ({
       id: ep.episode_id || ep.video_id || index,
+      slug: ep.slug || ep.episode_slug || ep.video_slug || '',
       episodeNumber: index + 1,
       title: ep.episode_title || ep.video_title || `Episode ${index + 1}`,
       duration: ep.episode_duration || ep.video_duration || '45m',
@@ -150,7 +157,7 @@ watch(selectedSeason, fetchEpisodes)
       <div class="absolute inset-0 bg-gradient-to-r from-[#090a0f] via-transparent to-transparent hidden md:block w-3/4"></div>
 
       <!-- Play Button Overlay -->
-      <div class="relative z-20 flex items-center justify-center group cursor-pointer" @click="router.push(`/watch-show/${show.id}`)">
+      <div class="relative z-20 flex items-center justify-center group cursor-pointer" @click="router.push(`/watch-show/${show.slug || show.id}`)">
         <div class="absolute w-24 h-24 md:w-32 md:h-32 bg-blue-500/30 rounded-full blur-2xl group-hover:scale-150 transition-all duration-500"></div>
         <div class="absolute w-[104px] h-[104px] md:w-[140px] md:h-[140px] rounded-full border border-blue-500/0 group-hover:border-blue-500/50 border-t-blue-400 opacity-0 group-hover:opacity-100 group-hover:animate-spin transition-all duration-700 pointer-events-none"></div>
         <button class="relative flex items-center justify-center w-24 h-24 md:w-32 md:h-32 bg-white/10 hover:bg-white/20 backdrop-blur-2xl border border-white/10 hover:border-blue-400/50 rounded-full transition-all duration-300 hover:scale-110 shadow-[0_8px_30px_rgba(0,0,0,0.5)] group-hover:shadow-[0_0_40px_rgba(59,130,246,0.6)]">
@@ -181,7 +188,7 @@ watch(selectedSeason, fetchEpisodes)
       
       <!-- Action Buttons -->
       <div class="flex flex-wrap items-center justify-center md:justify-start gap-4 mb-8 md:mb-12">
-        <button @click="router.push(`/watch-show/${show.id}`)" class="bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 text-white px-8 py-3.5 md:py-4 rounded-xl font-black text-sm md:text-lg flex items-center shadow-[0_0_20px_rgba(59,130,246,0.4)] hover:shadow-[0_0_30px_rgba(59,130,246,0.6)] hover:-translate-y-1 transition-all">
+        <button @click="router.push(`/watch-show/${show.slug || show.id}`)" class="bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 text-white px-8 py-3.5 md:py-4 rounded-xl font-black text-sm md:text-lg flex items-center shadow-[0_0_20px_rgba(59,130,246,0.4)] hover:shadow-[0_0_30px_rgba(59,130,246,0.6)] hover:-translate-y-1 transition-all">
           <svg class="w-5 h-5 md:w-6 md:h-6 mr-2" fill="currentColor" viewBox="0 0 20 20"><path d="M4 4l12 6-12 6V4z"></path></svg>
           Watch Episode 1
         </button>
@@ -225,7 +232,7 @@ watch(selectedSeason, fetchEpisodes)
         <div 
           v-for="ep in episodes" 
           :key="ep.id"
-          @click="router.push(`/watch-show/${show.id}?episode=${ep.id}&season=${selectedSeason}`)"
+          @click="router.push(`/watch-show/${show.slug || show.id}?episode=${ep.slug || ep.id}&season=${selectedSeason}`)"
           class="flex flex-col sm:flex-row gap-4 md:gap-6 p-3 md:p-4 rounded-xl bg-[#1a1c23]/40 hover:bg-[#1a1c23]/90 border border-white/5 hover:border-white/10 transition-all duration-300 cursor-pointer group"
         >
           <!-- Thumbnail -->

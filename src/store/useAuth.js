@@ -1,4 +1,5 @@
 import { ref, computed } from 'vue';
+import AuthService from '@/services/AuthService';
 
 // A simple global state stored in memory and persisted in localStorage
 const user = ref(JSON.parse(localStorage.getItem('niox_user')) || null);
@@ -14,12 +15,26 @@ export const useAuth = () => {
     localStorage.setItem('niox_user', JSON.stringify(userData));
   };
 
-  const logout = () => {
-    user.value = null;
-    localStorage.removeItem('niox_user');
+  const login = async (email, password) => {
+    const response = await AuthService.login({ email, password });
+    if (response && response.token) {
+      // Merge the auth token into the user payload
+      const userData = { ...response.user, token: response.token };
+      setUser(userData);
+    }
+    return response;
+  };
+
+  const logout = async () => {
+    try {
+      await AuthService.logout();
+    } finally {
+      user.value = null;
+      localStorage.removeItem('niox_user');
+    }
   };
 
   return {
-    user, isAuthenticated, userId, setUser, logout
+    user, isAuthenticated, userId, setUser, login, logout
   };
 };

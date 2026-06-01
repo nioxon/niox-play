@@ -47,21 +47,23 @@ watch(() => props.items, (newItems) => {
 }, { immediate: true })
 
 const getDetailsRoute = (item) => {
-  if (item.type === 'show') return `/shows/details/${item.id}`
-  if (item.type === 'masala') return `/masala/details/${item.id}`
-  if (item.type === 'movie') return `/movie/details/${item.id}`
-  if (item.type === 'language') return `/movies?lang=${item.id}`
-  if (item.type === 'genre') return `/movies?genre=${item.id}`
-  return `${props.routePrefix}/${item.id}` // Fallback
+  const targetId = item.slug || item.video_slug || item.series_slug || item.show_slug || item.id
+  if (item.type === 'show') return `/shows/details/${targetId}`
+  if (item.type === 'masala') return `/masala/details/${targetId}`
+  if (item.type === 'movie') return `/movie/details/${targetId}`
+  if (item.type === 'language') return `/movies?lang=${targetId}`
+  if (item.type === 'genre') return `/movies?genre=${targetId}`
+  return `${props.routePrefix}/${targetId}` // Fallback
 }
 
 const getWatchRoute = (item) => {
-  if (item.type === 'show') return `/watch-show/${item.id}`
-  if (item.type === 'masala') return `/masala-show/${item.id}`
-  if (item.type === 'movie') return `/watch-movie/${item.id}`
-  if (item.type === 'language') return `/movies?lang=${item.id}`
-  if (item.type === 'genre') return `/movies?genre=${item.id}`
-  return `${props.watchPrefix}/${item.id}` // Fallback
+  const targetId = item.slug || item.video_slug || item.series_slug || item.show_slug || item.id
+  if (item.type === 'show') return `/watch-show/${targetId}`
+  if (item.type === 'masala') return `/masala-show/${targetId}`
+  if (item.type === 'movie') return `/watch-movie/${targetId}`
+  if (item.type === 'language') return `/movies?lang=${targetId}`
+  if (item.type === 'genre') return `/movies?genre=${targetId}`
+  return `${props.watchPrefix}/${targetId}` // Fallback
 }
 
 const scroll = (direction) => {
@@ -160,11 +162,11 @@ const handleScroll = () => {
           ]"
         >
           <!-- Standard Poster Image -->
-          <img v-if="item.type !== 'language' && item.type !== 'genre'" :src="item.image" :alt="item.title" :class="['w-full h-full object-cover transition-transform duration-500', !isTop10 && 'group-hover/card:scale-105']" loading="lazy" @error="e => e.target.src='https://nioxott.test/admin_assets/images/placeholder.png'" />
+          <img v-if="item.type !== 'language' && item.type !== 'genre'" :src="item.image" :alt="item.title" :class="['w-full h-full object-cover transition-transform duration-500', !isTop10 && 'group-hover/card:scale-105']" loading="lazy" @error="e => e.target.src='/assets/placeholder.png'" />
           
           <!-- Category Card Image & Text (Language/Genre) -->
           <template v-else>
-            <img :src="item.image" :alt="item.title" class="absolute inset-0 w-full h-full object-cover opacity-40 transition-transform duration-700 group-hover/card:scale-110 group-hover/card:opacity-30" loading="lazy" @error="e => e.target.src='https://nioxott.test/admin_assets/images/placeholder.png'" />
+            <img :src="item.image" :alt="item.title" class="absolute inset-0 w-full h-full object-cover opacity-40 transition-transform duration-700 group-hover/card:scale-110 group-hover/card:opacity-30" loading="lazy" @error="e => e.target.src='/assets/placeholder.png'" />
             <div class="absolute inset-0 flex flex-col items-center justify-center p-4 text-center bg-gradient-to-t from-[#090a0f]/80 via-transparent to-[#090a0f]/40">
               <h3 class="text-white font-black text-lg md:text-xl lg:text-2xl drop-shadow-[0_4px_8px_rgba(0,0,0,0.9)] tracking-wide group-hover/card:text-blue-400 transition-colors">{{ item.title }}</h3>
               <p class="text-gray-300 text-[10px] md:text-xs font-bold uppercase tracking-widest mt-2 opacity-0 group-hover/card:opacity-100 transition-all transform translate-y-2 group-hover/card:translate-y-0">Explore</p>

@@ -70,9 +70,9 @@ const fetchProfileAndData = async () => {
       else if (rawType === 'masala' || rawType === 'short' || item.masala_id) type = 'masala'
 
       return {
-        id: item.masala_id || item.video_id || item.movie_id || item.show_id || item.id,
-        title: item.masala_name || item.masala_title || item.video_title || item.movie_title || item.show_title || item.title || 'Untitled',
-        image: item.masala_poster || item.masala_image || item.video_image || item.movie_poster || item.show_poster || item.image || 'https://nioxott.test/admin_assets/images/placeholder.png',
+        id: item.post_id || item.masala_id || item.video_id || item.movie_id || item.show_id || item.id,
+        title: item.post_title || item.masala_name || item.masala_title || item.video_title || item.movie_title || item.show_title || item.title || 'Untitled',
+        image: item.post_image || item.masala_poster || item.masala_image || item.video_image || item.movie_poster || item.show_poster || item.image || '/assets/placeholder.png',
         type,
         match: item.masala_access || item.video_access || item.movie_access || item.show_access || 'Free'
       }

@@ -33,7 +33,7 @@ onUnmounted(() => {
 <template>
   <!-- Mobile Top Bar -->
   <header :class="['md:hidden fixed top-0 w-full z-50 transition-all duration-300 px-4 py-3 flex items-center justify-between', isScrolled ? 'bg-[#090a0f]/90 backdrop-blur-xl shadow-lg border-b border-white/5' : 'bg-gradient-to-b from-[#090a0f] to-transparent']">
-    <router-link to="/" class="text-xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-blue-600 tracking-wider">NIOXPLAY</router-link>
+    <router-link to="/" class="text-xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-blue-600 tracking-wider"><img src="@/assets/logo/logo-full.png" /></router-link>
     <button @click="handleAuthAction" class="bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow-[0_0_10px_rgba(37,99,235,0.4)] text-[10px] font-bold px-3 py-1.5 rounded-full uppercase tracking-wider transition-all hover:scale-105">
       {{ isAuthenticated ? 'Sign Out' : 'Sign In' }}
     </button>
@@ -43,8 +43,8 @@ onUnmounted(() => {
   <aside class="hidden md:flex flex-col fixed left-0 top-0 h-screen w-[80px] hover:w-[260px] bg-gradient-to-r from-[#090a0f] via-[#090a0f]/95 to-transparent hover:bg-[#0f1014] hover:backdrop-blur-2xl z-50 transition-all duration-500 group py-8 overflow-hidden hover:shadow-[10px_0_30px_-10px_rgba(0,0,0,0.5)]">
     <!-- Logo -->
     <router-link to="/" class="mb-10 px-6 flex items-center w-full transition-all">
-      <span class="text-4xl font-black text-transparent bg-clip-text bg-gradient-to-b from-blue-400 to-blue-600 drop-shadow-[0_0_8px_rgba(59,130,246,0.5)] flex-shrink-0 w-8 text-center">N</span>
-      <span class="opacity-0 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap ml-4 font-black tracking-wider text-white text-xl">IOXPLAY</span>
+      <span class="text-4xl font-black text-transparent bg-clip-text bg-gradient-to-b from-blue-400 to-blue-600 drop-shadow-[0_0_8px_rgba(59,130,246,0.5)] flex-shrink-0 w-8 text-center"><img src="@/assets/logo/logo-icon.png" /></span>
+      <span class="opacity-0 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap ml-4 font-black tracking-wider text-white text-xl"><img src="@/assets/logo/logo-text.png" /></span>
     </router-link>
     
 

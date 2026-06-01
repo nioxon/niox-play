@@ -12,6 +12,8 @@ import MasalaLists from '@/pages/masala/MasalaLists.vue'
 import MasalaDetails from '@/pages/masala/MasalaDetails.vue'
 import WatchMasala from '@/pages/masala/WatchMasala.vue'
 import Login from '@/pages/auth/Login.vue'
+import Signup from '@/pages/auth/Signup.vue'
+import Watchlist from '@/pages/Watchlist.vue'
 
 
 const routes = [
@@ -29,7 +31,9 @@ const routes = [
   { path: '/watch-show/:id', component: WatchShow },
   { path: '/masala/details/:id', component: MasalaDetails },
   { path: '/masala-show/:id', component: WatchMasala },
-  { path: '/login', component: Login }
+  { path: '/login', component: Login },
+  { path: '/signup', component: Signup },
+  { path: '/watchlist', component: Watchlist }
 ]
 
 const router = createRouter({

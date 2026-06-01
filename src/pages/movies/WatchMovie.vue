@@ -92,8 +92,13 @@ const fetchMovieAndPlay = async () => {
     
     movie.value = {
       id: data.movie_id,
+      slug: data.video_slug || data.slug || '',
       title: data.movie_title,
       video_url: data.video_url
+    }
+
+    if (movie.value.slug && String(route.params.id) !== String(movie.value.slug)) {
+      router.replace(`/watch-movie/${movie.value.slug}`)
     }
 
     if (movie.value.video_url) {

@@ -14,7 +14,7 @@ export default defineConfig({
       devOptions: {
         enabled: true // Allows you to test PWA in dev mode
       },
-      includeAssets: ['assets/favicon.ico', 'assets/apple-touch-icon.png'],
+      includeAssets: ['@/assets/logo/logo-icon.png', '@/assets/logo/logo-icon.png'],
       manifest: {
         name: 'NioxPlay',
         short_name: 'NioxPlay',

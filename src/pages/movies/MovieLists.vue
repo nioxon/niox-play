@@ -85,8 +85,9 @@ const fetchMovies = async (loadMore = false) => {
     
     const mapped = moviesArray.map(m => ({
       id: m.movie_id || m.id,
+      slug: m.video_slug || m.slug || '',
       title: m.movie_title || m.title,
-      image: m.movie_poster || m.poster || m.movie_image || m.image || 'https://nioxott.test/admin_assets/images/placeholder.png',
+      image: m.movie_poster || m.poster || m.movie_image || m.image || '/assets/placeholder.png',
       duration: m.movie_duration || m.duration,
       match: m.movie_access || m.access || 'Free'
     }))
@@ -190,17 +191,17 @@ onUnmounted(() => {
           <div 
             v-for="item in filteredGrid" 
             :key="item.id"
-            @click="router.push(`/movie/details/${item.id}`)"
+            @click="router.push(`/movie/details/${item.slug || item.id}`)"
             class="relative aspect-[2/3] rounded-lg overflow-hidden cursor-pointer transform transition-all duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] group/card hover:scale-[1.10] hover:shadow-[0_20px_40px_rgba(0,0,0,0.8)] hover:z-50 bg-[#1a1c23] border border-white/5"
           >
-            <img :src="item.image" :alt="item.title" @error="e => e.target.src='https://nioxott.test/admin_assets/images/placeholder.png'" class="w-full h-full object-cover transition-transform duration-700 group-hover/card:scale-110" loading="lazy" />
+            <img :src="item.image" :alt="item.title" @error="e => e.target.src='/assets/placeholder.png'" class="w-full h-full object-cover transition-transform duration-700 group-hover/card:scale-110" loading="lazy" />
             
             <!-- Hover Info Overlay -->
             <div class="absolute inset-0 bg-gradient-to-t from-[#090a0f] via-[#090a0f]/60 to-transparent opacity-0 group-hover/card:opacity-100 transition-opacity duration-500 flex flex-col justify-end p-3 md:p-4">
               <div class="translate-y-6 group-hover/card:translate-y-0 transition-transform duration-500 ease-[cubic-bezier(0.25,1,0.5,1)]">
                 
                 <div class="flex items-center space-x-2 mb-2 w-full">
-                  <button @click.stop="router.push(`/watch-movie/${item.id}`)" class="flex-1 flex items-center justify-center bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 text-white rounded px-2 py-1.5 md:px-0 md:py-2 font-black text-[10px] md:text-[13px] hover:-translate-y-1 hover:shadow-[0_0_15px_rgba(59,130,246,0.5)] transition-all duration-300">
+                  <button @click.stop="router.push(`/watch-movie/${item.slug || item.id}`)" class="flex-1 flex items-center justify-center bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 text-white rounded px-2 py-1.5 md:px-0 md:py-2 font-black text-[10px] md:text-[13px] hover:-translate-y-1 hover:shadow-[0_0_15px_rgba(59,130,246,0.5)] transition-all duration-300">
                     <svg class="w-3 h-3 md:w-4 md:h-4 mr-1 md:mr-1.5" fill="currentColor" viewBox="0 0 20 20"><path d="M4 4l12 6-12 6V4z"></path></svg>
                     Play
                   </button>

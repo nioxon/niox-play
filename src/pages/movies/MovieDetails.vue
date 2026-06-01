@@ -33,6 +33,7 @@ const fetchMovieDetails = async () => {
     
     movie.value = {
       id: data.movie_id,
+      slug: data.video_slug || data.slug || '',
       title: data.movie_title,
       image: data.movie_image,
       description: decodeHtml(data.description),
@@ -59,11 +60,16 @@ const fetchMovieDetails = async () => {
 
     relatedMovies.value = (data.related_movies || []).map(m => ({
       id: m.movie_id,
+      slug: m.video_slug || m.slug || '',
       title: m.movie_title,
       image: m.movie_poster,
       duration: m.movie_duration,
       match: m.movie_access
     }))
+
+    if (movie.value.slug && String(movieId) !== String(movie.value.slug)) {
+      router.replace(`/movie/details/${movie.value.slug}`)
+    }
   } catch (error) {
     console.error('Failed to fetch movie details:', error)
   } finally {
@@ -125,7 +131,7 @@ watch(() => route.params.id, () => {
       <div class="absolute inset-0 bg-gradient-to-r from-[#090a0f] via-transparent to-transparent hidden md:block w-3/4"></div>
 
       <!-- Play Button Overlay -->
-      <div class="relative z-20 flex items-center justify-center group cursor-pointer" @click="router.push(`/watch-movie/${movie.id}`)">
+      <div class="relative z-20 flex items-center justify-center group cursor-pointer" @click="router.push(`/watch-movie/${movie.slug || movie.id}`)">
         <div class="absolute w-24 h-24 md:w-32 md:h-32 bg-blue-500/30 rounded-full blur-2xl group-hover:scale-150 transition-all duration-500"></div>
         <div class="absolute w-[104px] h-[104px] md:w-[140px] md:h-[140px] rounded-full border border-blue-500/0 group-hover:border-blue-500/50 border-t-blue-400 opacity-0 group-hover:opacity-100 group-hover:animate-spin transition-all duration-700 pointer-events-none"></div>
         <button class="relative flex items-center justify-center w-24 h-24 md:w-32 md:h-32 bg-white/10 hover:bg-white/20 backdrop-blur-2xl border border-white/10 hover:border-blue-400/50 rounded-full transition-all duration-300 hover:scale-110 shadow-[0_8px_30px_rgba(0,0,0,0.5)] group-hover:shadow-[0_0_40px_rgba(59,130,246,0.6)]">
@@ -156,7 +162,7 @@ watch(() => route.params.id, () => {
 
       <!-- Action Buttons -->
       <div class="flex flex-wrap items-center justify-center md:justify-start gap-4 mb-12">
-        <button @click="router.push(`/watch-movie/${movie.id}`)" class="bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 text-white px-8 py-3.5 md:py-4 rounded-xl font-black text-sm md:text-lg flex items-center shadow-[0_0_20px_rgba(59,130,246,0.4)] hover:shadow-[0_0_30px_rgba(59,130,246,0.6)] hover:-translate-y-1 transition-all">
+        <button @click="router.push(`/watch-movie/${movie.slug || movie.id}`)" class="bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 text-white px-8 py-3.5 md:py-4 rounded-xl font-black text-sm md:text-lg flex items-center shadow-[0_0_20px_rgba(59,130,246,0.4)] hover:shadow-[0_0_30px_rgba(59,130,246,0.6)] hover:-translate-y-1 transition-all">
           <svg class="w-5 h-5 md:w-6 md:h-6 mr-2" fill="currentColor" viewBox="0 0 20 20"><path d="M4 4l12 6-12 6V4z"></path></svg>
           Watch Now
         </button>
@@ -182,7 +188,7 @@ watch(() => route.params.id, () => {
               :src="person.image"
               :alt="person.name"
               class="w-full h-full object-cover bg-gray-800"
-              @error="e => e.target.src='https://nioxott.test/admin_assets/images/placeholder.png'"
+              @error="e => e.target.src='/assets/placeholder.png'"
             />
           </div>
           <span class="text-xs md:text-sm text-gray-300 text-center leading-tight group-hover:text-white transition-colors">{{ person.name }}</span>

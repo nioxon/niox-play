@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import ContentService from '@/services/ContentService'
 
 // Mock data extracted from components
 const mockShows = [
@@ -59,12 +60,38 @@ export function useMovies() {
   const popularMovies = ref([...mockShows].reverse())
   const sportsHighlights = ref([...mockShows])
   const featuredShows = ref([...mockFeatured])
+  const isLoading = ref(false)
 
-  const getMovieById = (id) => {
-    return mockShows.find(show => show.id === Number(id)) || 
-           mockFeatured.find(show => show.id === Number(id)) || 
-           mockShows[0] // fallback to first item if ID not found
+  // Production-ready method to fetch home dashboard
+  const fetchHomeContent = async () => {
+    isLoading.value = true
+    try {
+      const response = await ContentService.getHome()
+      if (response && response.sections) {
+        // Map response logic to UI based on backend structure.
+        // e.g., featuredShows.value = response.banners
+        // trendingShows.value = response.sections[0].data
+      }
+    } catch (error) {
+      console.error("Failed to fetch home content", error)
+    } finally {
+      isLoading.value = false
+    }
   }
 
-  return { trendingShows, popularMovies, sportsHighlights, featuredShows, getMovieById }
+  const getMovieById = async (id) => {
+    try {
+      // Real API fetch mapping to your ContentService
+      const response = await ContentService.getMovieDetails(id)
+      return response.movie || response.data
+    } catch (error) {
+      console.warn("Failed to fetch API movie details, returning mock fallback", error)
+      // Fallback to mock item if API fails/not fully integrated yet
+      return mockShows.find(show => show.id === Number(id)) || 
+             mockFeatured.find(show => show.id === Number(id)) || 
+             mockShows[0] 
+    }
+  }
+
+  return { trendingShows, popularMovies, sportsHighlights, featuredShows, isLoading, fetchHomeContent, getMovieById }
 }

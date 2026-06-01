@@ -30,11 +30,16 @@ const handleLogin = async () => {
   loading.value = true
   try {
     const response = await AuthService.login(phone.value, otp.value)
-    const userData = response?.Niox_Play_App || response?.data || response
+    let userData = response?.Niox_Play_App || response?.data || response
+
+    // If the API returns the user payload encapsulated inside a single-item array, unpack it
+    if (Array.isArray(userData)) {
+      userData = userData[0]
+    }
 
     // Map missing user_id if needed, but save to localStorage
     setUser({ 
-      user_id: userData.user_id || 1, // Fallback for your Postman dummy API
+      user_id: userData.user_id || userData.id || 1, 
       ...userData 
     })
 
@@ -52,7 +57,7 @@ const handleLogin = async () => {
   <div class="min-h-screen flex items-center justify-center pt-20 px-4 relative z-10 bg-[#090a0f]">
     <!-- Cinematic Background -->
     <div class="absolute inset-0 z-0 pointer-events-none">
-      <img src="https://nioxott.test/admin_assets/images/placeholder.png" class="w-full h-full object-cover opacity-20" alt="Background" />
+      <img src="/assets/placeholder.png" class="w-full h-full object-cover opacity-20" alt="Background" />
       <div class="absolute inset-0 bg-gradient-to-b from-[#090a0f]/40 via-[#090a0f]/80 to-[#090a0f]"></div>
     </div>
 

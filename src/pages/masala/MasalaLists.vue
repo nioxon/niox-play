@@ -90,7 +90,7 @@ const fetchMasala = async (loadMore = false) => {
     const mapped = masalaArray.map(m => ({
       id: m.masala_id || m.id || m.video_id || m.movie_id,
       title: m.masala_name || m.masala_title || m.video_title || m.title || m.movie_title || 'Untitled',
-      image: m.masala_poster || m.masala_image || m.video_image || m.image || m.movie_poster || m.poster || m.slider_image || 'https://nioxott.test/admin_assets/images/placeholder.png',
+      image: m.masala_poster || m.masala_image || m.video_image || m.image || m.movie_poster || m.poster || m.slider_image || '/assets/placeholder.png',
       views: m.views || randomViews()
     }))
 
@@ -185,7 +185,7 @@ onUnmounted(() => {
             class="relative aspect-[9/16] rounded-xl overflow-hidden cursor-pointer transform transition-all duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] group/card hover:scale-[1.05] hover:shadow-[0_20px_40px_rgba(249,115,22,0.3)] hover:z-50 bg-[#1a1c23] border border-white/5"
           >
             <!-- Image with slight zoom on hover -->
-            <img :src="item.image" :alt="item.title" @error="e => e.target.src='https://nioxott.test/admin_assets/images/placeholder.png'" class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover/card:scale-110" loading="lazy" />
+            <img :src="item.image" :alt="item.title" @error="e => e.target.src='/assets/placeholder.png'" class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover/card:scale-110" loading="lazy" />
             
             <!-- Top Gradient Overlay (for the flame icon) -->
             <div class="absolute top-0 w-full h-24 bg-gradient-to-b from-[#090a0f]/80 to-transparent"></div>

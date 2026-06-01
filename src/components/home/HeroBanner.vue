@@ -184,11 +184,12 @@ onUnmounted(() => {
           :key="'vid-' + currentShow.id"
           class="absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-1000 ease-in-out"
           :class="isVideoLoaded ? 'opacity-100' : 'opacity-0'"
-          :src="currentShow.trailer || 'https://storage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4'"
+          :src="currentShow.trailer || 'https://vjs.zencdn.net/v/oceans.mp4'"
           autoplay
           loop
           playsinline
           :muted="isMuted"
+          crossorigin="anonymous"
           @playing="isVideoLoaded = true"
         ></video>
         

@@ -30,7 +30,7 @@ const fetchShortDetails = async (id) => {
   return {
     id: details.masala_id || details.id || details.video_id || id,
     title: details.masala_name || details.masala_title || details.title || details.video_title || details.movie_title || 'Untitled',
-    image: details.masala_poster || details.masala_image || details.image || details.video_image || details.movie_poster || details.poster || details.slider_image || 'https://nioxott.test/admin_assets/images/placeholder.png',
+    image: details.masala_poster || details.masala_image || details.image || details.video_image || details.movie_poster || details.poster || details.slider_image || '/assets/placeholder.png',
     description: decodeHtml(details.masala_info || details.description || details.masala_description),
     videoUrl: details.video_url || details.masala_url || details.masala_video || details.url || details.video || details.trailer_url || '',
     views: details.views || 'Trending',
@@ -99,7 +99,7 @@ const initializeFeed = async () => {
       const feedShorts = feedArray.map((m) => ({
         id: m.masala_id || m.id || m.video_id || m.movie_id,
         title: m.masala_name || m.masala_title || m.video_title || m.title || m.movie_title || 'Untitled',
-        image: m.masala_poster || m.masala_image || m.video_image || m.image || m.movie_poster || m.poster || m.slider_image || 'https://nioxott.test/admin_assets/images/placeholder.png',
+        image: m.masala_poster || m.masala_image || m.video_image || m.image || m.movie_poster || m.poster || m.slider_image || '/assets/placeholder.png',
         views: m.views || 'Trending',
         likes: m.likes || (Math.random() * 5 + 1).toFixed(1) + 'M',
         isLiked: false,

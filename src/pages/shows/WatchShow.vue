@@ -6,6 +6,7 @@ import Hls from 'hls.js'
 import { useAdsEngine } from '@/store/adsEngine'
 import ShowService from '@/services/show.service'
 import { useAuth } from '@/store/useAuth'
+import ContentService from '@/services/ContentService'
 
 const route = useRoute()
 const router = useRouter()
@@ -15,6 +16,100 @@ const show = ref({})
 const episodes = ref([])
 const currentEpisode = ref({})
 const isDrawerOpen = ref(false)
+
+// Next Episode / Recommendations Overlay State
+const showNextEpisodeOverlay = ref(false)
+const showRecommendationsOverlay = ref(false)
+const autoplayCountdown = ref(8)
+const autoplayEnabled = ref(localStorage.getItem('niox_autoplay_next') !== 'false')
+const recommendations = ref([])
+let autoplayTimer = null
+
+const resolvedSeasonId = ref(null)
+const currentSeasonData = ref([])
+
+const toggleAutoplaySetting = () => {
+  autoplayEnabled.value = !autoplayEnabled.value
+  localStorage.setItem('niox_autoplay_next', String(autoplayEnabled.value))
+}
+
+watch(autoplayEnabled, (newVal) => {
+  if (!newVal) {
+    clearInterval(autoplayTimer)
+  }
+})
+
+const nextEpisode = computed(() => {
+  if (episodes.value.length === 0 || !currentEpisode.value.id) return null
+  const currentIndex = episodes.value.findIndex(ep => String(ep.id) === String(currentEpisode.value.id))
+  if (currentIndex !== -1 && currentIndex < episodes.value.length - 1) {
+    return episodes.value[currentIndex + 1]
+  }
+  return null
+})
+
+const playNextEpisode = () => {
+  clearInterval(autoplayTimer)
+  showNextEpisodeOverlay.value = false
+  if (nextEpisode.value) {
+    playEpisode(nextEpisode.value)
+  }
+}
+
+const cancelAutoplay = () => {
+  clearInterval(autoplayTimer)
+  showNextEpisodeOverlay.value = false
+}
+
+const handleVideoEnded = async () => {
+  isPlaying.value = false
+  if (nextEpisode.value) {
+    // Show next episode autoplay countdown overlay
+    showNextEpisodeOverlay.value = true
+    autoplayCountdown.value = 8
+    
+    clearInterval(autoplayTimer)
+    if (autoplayEnabled.value) {
+      autoplayTimer = setInterval(() => {
+        if (autoplayCountdown.value > 1) {
+          autoplayCountdown.value--
+        } else {
+          clearInterval(autoplayTimer)
+          showNextEpisodeOverlay.value = false
+          playNextEpisode()
+        }
+      }, 1000)
+    }
+  } else {
+    // Last episode! Show recommendations
+    showRecommendationsOverlay.value = true
+    if (recommendations.value.length === 0) {
+      try {
+        const [movieRes, showRes] = await Promise.all([
+          ContentService.getMovies(1),
+          ContentService.getShows(1)
+        ])
+        const moviesList = movieRes?.Niox_Play_App?.movies || []
+        const showsList = showRes?.Niox_Play_App?.shows || []
+        
+        // Merge and take 4 random items
+        const rawRecs = [...moviesList, ...showsList]
+        recommendations.value = rawRecs
+          .filter(item => String(item.movie_id || item.show_id || item.id) !== String(show.value.id))
+          .sort(() => 0.5 - Math.random())
+          .slice(0, 4)
+          .map(item => ({
+            id: item.movie_id || item.show_id || item.id,
+            title: item.movie_title || item.show_title || item.video_title || item.title || 'Untitled',
+            image: item.movie_poster || item.show_poster || item.video_image || item.image || '/assets/placeholder.png',
+            type: item.movie_id ? 'movie' : 'show'
+          }))
+      } catch (e) {
+        console.warn('Failed to load related recommendations:', e)
+      }
+    }
+  }
+}
 
 // Player State
 const videoRef = ref(null)
@@ -88,8 +183,27 @@ const togglePlay = () => {
 const playEpisode = (ep) => {
   currentEpisode.value = ep
   isDrawerOpen.value = false
+  showNextEpisodeOverlay.value = false
+  showRecommendationsOverlay.value = false
+  clearInterval(autoplayTimer)
   
-  router.replace({ path: `/watch-show/${show.value.id}`, query: { episode: ep.id, season: route.query.season || 1 } })
+  // Dynamic SEO friendly URLs
+  const showSlugOrId = show.value.slug || show.value.id
+  const epSlugOrId = ep.slug || ep.id
+  
+  // Format season slug if possible
+  let seasonSlug = route.query.season || 'season-1'
+  if (currentSeasonData.value && currentSeasonData.value.length > 0) {
+    const activeSeason = currentSeasonData.value.find(s => String(s.season_id) === String(resolvedSeasonId.value))
+    if (activeSeason) {
+      seasonSlug = activeSeason.season_name.toLowerCase().replace(/[^a-z0-9]/g, '-')
+    }
+  }
+
+  router.replace({ 
+    path: `/watch-show/${showSlugOrId}`, 
+    query: { episode: epSlugOrId, season: seasonSlug } 
+  })
   
   if (ep.videoUrl) {
     loadVideoSource(ep.videoUrl)
@@ -146,20 +260,39 @@ const fetchShowData = async () => {
     const showData = showRes?.Niox_Play_App || {}
     show.value = {
       id: showData.show_id || showId,
-      title: showData.show_title || ''
+      slug: showData.show_slug || '',
+      title: showData.show_name || showData.show_title || showData.title || ''
     }
 
-    if (!seasonId) {
-      const seasonRes = await ShowService.getSeasons(showId)
-      const seasonData = seasonRes?.Niox_Play_App || []
-      seasonId = seasonData.length > 0 ? (seasonData[0].season_id || 1) : 1
+    const seasonRes = await ShowService.getSeasons(show.value.id)
+    currentSeasonData.value = seasonRes?.Niox_Play_App || []
+
+    if (seasonId) {
+      // Try to find season by ID
+      let foundSeason = currentSeasonData.value.find(s => String(s.season_id) === String(seasonId))
+      // Try to find season by slug/name match
+      if (!foundSeason) {
+        foundSeason = currentSeasonData.value.find(s => {
+          const normName = s.season_name.toLowerCase().replace(/[^a-z0-9]/g, '-')
+          const normInput = String(seasonId).toLowerCase().replace(/[^a-z0-9]/g, '-')
+          return normName === normInput || normName.includes(normInput) || normInput.includes(normName)
+        })
+      }
+      if (foundSeason) {
+        resolvedSeasonId.value = foundSeason.season_id
+      }
     }
 
-    const epRes = await ShowService.getEpisodes(userId.value || 1, seasonId)
+    if (!resolvedSeasonId.value && currentSeasonData.value.length > 0) {
+      resolvedSeasonId.value = currentSeasonData.value[0].season_id
+    }
+
+    const epRes = await ShowService.getEpisodes(userId.value || 1, resolvedSeasonId.value || 1)
     const epData = epRes?.Niox_Play_App || []
     
     episodes.value = (Array.isArray(epData) ? epData : []).map((ep, index) => ({
       id: ep.episode_id || ep.video_id || index,
+      slug: ep.slug || ep.episode_slug || ep.video_slug || '',
       episodeNumber: index + 1,
       title: ep.episode_title || ep.video_title || `Episode ${index + 1}`,
       duration: ep.episode_duration || ep.video_duration || '45m',
@@ -168,7 +301,7 @@ const fetchShowData = async () => {
       videoUrl: ep.video_url || ep.episode_url || ''
     }))
 
-    let targetEp = episodes.value.find(ep => String(ep.id) === String(episodeId))
+    let targetEp = episodes.value.find(ep => String(ep.id) === String(episodeId) || (ep.slug && String(ep.slug) === String(episodeId)))
     if (!targetEp && episodes.value.length > 0) targetEp = episodes.value[0]
     
     if (targetEp) playEpisode(targetEp)
@@ -260,6 +393,9 @@ const formatTime = (timeInSeconds) => {
 const onTimeUpdate = () => {
   const video = videoRef.value
   if (!video) return
+  
+  checkMidRoll(video.currentTime)
+
   progress.value = (video.currentTime / video.duration) * 100
   currentTime.value = formatTime(video.currentTime)
   totalTime.value = formatTime(video.duration || 0)
@@ -363,11 +499,12 @@ onUnmounted(() => {
       class="w-full h-full object-contain cursor-pointer" 
       controlslist="nodownload"
       disablePictureInPicture
+      crossorigin="anonymous"
       @waiting="isWaiting = true"
       @playing="isWaiting = false"
       @canplay="isWaiting = false"
       @timeupdate="onTimeUpdate" 
-      @ended="isPlaying = false" 
+      @ended="handleVideoEnded" 
     ></video>
 
     <!-- Ad Overlay -->
@@ -405,6 +542,100 @@ onUnmounted(() => {
         </button>
         <div v-else class="absolute bottom-8 right-6 md:bottom-12 md:right-12 bg-black/40 backdrop-blur-md border border-white/10 text-white/90 px-6 py-2 md:px-8 md:py-3 rounded-full font-medium shadow-lg select-none">
           Skip in {{ adSkipCountdown }}s
+        </div>
+      </div>
+    </transition>
+
+    <!-- Up Next Episode Autoplay Overlay (Cinematic Glassmorphism) -->
+    <transition name="fade">
+      <div v-if="showNextEpisodeOverlay && nextEpisode" class="absolute inset-0 z-[140] bg-black/85 backdrop-blur-xl flex flex-col items-center justify-center p-6 text-center pointer-events-auto">
+        <!-- Circular countdown visual (only if autoplay is enabled) -->
+        <div v-if="autoplayEnabled" class="relative w-24 h-24 md:w-32 md:h-32 mb-6 flex items-center justify-center">
+          <svg class="absolute inset-0 w-full h-full transform -rotate-90">
+            <circle cx="50%" cy="50%" r="42%" stroke="rgba(255,255,255,0.1)" stroke-width="6" fill="transparent" />
+            <circle 
+              cx="50%" 
+              cy="50%" 
+              r="42%" 
+              stroke="#3b82f6" 
+              stroke-width="6" 
+              fill="transparent" 
+              stroke-dasharray="264" 
+              :stroke-dashoffset="264 - (264 * autoplayCountdown / 8)" 
+              class="transition-all duration-1000 ease-linear shadow-[0_0_15px_rgba(59,130,246,0.5)]" 
+            />
+          </svg>
+          <span class="text-3xl md:text-5xl font-black text-white font-mono drop-shadow-[0_0_10px_rgba(255,255,255,0.4)] animate-pulse">{{ autoplayCountdown }}</span>
+        </div>
+        <!-- Static Next Episode Visual if autoplay is disabled -->
+        <div v-else class="relative w-40 h-24 md:w-56 md:h-32 mb-6 rounded-xl overflow-hidden border border-white/20 shadow-lg transition-transform duration-300">
+          <img :src="nextEpisode.image" :alt="nextEpisode.title" class="w-full h-full object-cover" />
+          <div class="absolute inset-0 bg-black/40 flex items-center justify-center">
+            <div class="bg-blue-500 text-white rounded-full p-3 shadow-md hover:scale-110 transition-transform">
+              <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path d="M4.516 3.848a.5.5 0 0 1 .504-.002l11 6.5a.5.5 0 0 1 0 .856l-11 6.5a.5.5 0 0 1-.76-.428V4.25a.5.5 0 0 1 .256-.402z"></path></svg>
+            </div>
+          </div>
+        </div>
+        
+        <div class="text-xs md:text-sm font-black text-blue-500 uppercase tracking-widest mb-2">
+          {{ autoplayEnabled ? 'Next Episode Playing In' : 'Up Next' }}
+        </div>
+        <h2 class="text-2xl md:text-4xl font-black text-white mb-1.5 max-w-xl line-clamp-1 drop-shadow-lg">{{ nextEpisode.title }}</h2>
+        <p class="text-gray-400 text-sm md:text-base font-semibold mb-8">Episode {{ nextEpisode.episodeNumber }} &bull; {{ nextEpisode.duration }}</p>
+        
+        <div class="flex flex-col items-center gap-6">
+          <div class="flex items-center gap-4">
+            <button @click="cancelAutoplay" class="px-6 py-3 md:px-8 md:py-3.5 rounded-xl font-bold bg-white/10 hover:bg-white/20 text-white border border-white/10 hover:border-white/30 backdrop-blur-md transition-all hover:scale-105 shadow-md">
+              Cancel
+            </button>
+            <button @click="playNextEpisode" class="px-8 py-3 md:px-10 md:py-3.5 rounded-xl font-black bg-white text-black hover:bg-gray-200 transition-all hover:scale-105 shadow-[0_0_30px_rgba(255,255,255,0.3)] flex items-center">
+              Play Next <svg class="w-4 h-4 ml-2" fill="currentColor" viewBox="0 0 20 20"><path d="M4.516 3.848a.5.5 0 0 1 .504-.002l11 6.5a.5.5 0 0 1 0 .856l-11 6.5a.5.5 0 0 1-.76-.428V4.25a.5.5 0 0 1 .256-.402z"></path></svg>
+            </button>
+          </div>
+
+          <!-- Autoplay Toggle Switch inside overlay -->
+          <div class="flex items-center gap-3 cursor-pointer select-none text-gray-400 hover:text-white transition-colors" @click="toggleAutoplaySetting">
+            <div class="relative w-10 h-6 bg-white/15 rounded-full transition-colors duration-300" :class="autoplayEnabled ? '!bg-blue-600' : ''">
+              <div class="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform duration-300 transform shadow-md" :class="autoplayEnabled ? 'translate-x-4' : ''"></div>
+            </div>
+            <span class="text-xs font-black uppercase tracking-widest">Autoplay Next Episode</span>
+          </div>
+        </div>
+      </div>
+    </transition>
+
+    <!-- Season Finished / Recommendations Overlay (Premium Netflix-like Grid) -->
+    <transition name="fade">
+      <div v-if="showRecommendationsOverlay" class="absolute inset-0 z-[140] bg-black/90 backdrop-blur-xl flex flex-col items-center justify-center p-6 overflow-y-auto pointer-events-auto">
+        <div class="text-center max-w-4xl w-full">
+          <div class="bg-blue-500/10 border border-blue-500/30 px-4 py-1.5 rounded-full inline-block text-[10px] md:text-xs font-black text-blue-400 uppercase tracking-widest mb-4 shadow-[0_0_20px_rgba(59,130,246,0.15)]">Season Completed</div>
+          <h1 class="text-3xl md:text-5xl font-black text-white tracking-tight mb-3 drop-shadow-md">You've finished this season!</h1>
+          <p class="text-gray-400 text-sm md:text-base mb-10 max-w-xl mx-auto font-medium">Explore related movies and shows recommended just for you to stream next.</p>
+          
+          <!-- Recommendation Cards Grid -->
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6 mb-10 text-left">
+            <div 
+              v-for="rec in recommendations" 
+              :key="rec.id" 
+              @click="router.push(rec.type === 'show' ? `/shows/details/${rec.id}` : `/movie/details/${rec.id}`)"
+              class="aspect-[2/3] rounded-xl overflow-hidden cursor-pointer relative border border-white/5 bg-[#1a1c23]/40 hover:scale-105 hover:shadow-[0_15px_30px_rgba(0,0,0,0.8)] hover:z-50 transition-all duration-300 group"
+            >
+              <img :src="rec.image" :alt="rec.title" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" @error="e => e.target.src='/assets/placeholder.png'" />
+              <div class="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity p-3 flex flex-col justify-end">
+                <span class="text-[9px] font-black text-blue-400 uppercase tracking-widest mb-0.5">{{ rec.type }}</span>
+                <h3 class="text-white font-bold text-xs md:text-sm line-clamp-2 drop-shadow-md">{{ rec.title }}</h3>
+              </div>
+            </div>
+          </div>
+          
+          <div class="flex items-center justify-center gap-4">
+            <button @click="router.push('/')" class="px-8 py-3.5 rounded-xl font-bold bg-white/10 hover:bg-white/20 text-white border border-white/10 hover:border-white/30 transition-all hover:scale-105 shadow-md flex items-center">
+              <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg> Home
+            </button>
+            <button @click="playEpisode(episodes[0])" class="px-8 py-3.5 rounded-xl font-black bg-white text-black hover:bg-gray-200 transition-all hover:scale-105 shadow-[0_0_30px_rgba(255,255,255,0.3)] flex items-center">
+              Replay Season <svg class="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+            </button>
+          </div>
         </div>
       </div>
     </transition>
@@ -534,6 +765,23 @@ onUnmounted(() => {
 
             <!-- Right Side Controls -->
             <div class="flex items-center justify-end gap-4 md:gap-6 flex-1">
+              <!-- Autoplay Toggle Switch in player control bar -->
+              <div v-if="nextEpisode" class="items-center gap-2 cursor-pointer select-none text-gray-300 hover:text-white transition-colors hidden lg:flex" @click="toggleAutoplaySetting" title="Toggle Autoplay Next Episode">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Autoplay</span>
+                <div class="relative w-8 h-5 bg-white/10 rounded-full transition-colors duration-300" :class="autoplayEnabled ? '!bg-blue-600' : ''">
+                  <div class="absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full transition-transform duration-300 transform shadow" :class="autoplayEnabled ? 'translate-x-3' : ''"></div>
+                </div>
+              </div>
+              
+              <button 
+                v-if="nextEpisode" 
+                @click="playNextEpisode" 
+                class="hover:text-blue-400 hover:scale-105 transition-all drop-shadow-[0_0_10px_rgba(255,255,255,0.3)] mr-1 flex items-center gap-1.5 text-xs md:text-sm font-black uppercase tracking-wider text-gray-300 border border-white/20 px-3 py-1.5 md:px-4 md:py-2 rounded-lg bg-white/10 backdrop-blur-md"
+                title="Next Episode"
+              >
+                <span>Next</span>
+                <svg class="w-4 h-4 md:w-5 md:h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7"></path></svg>
+              </button>
               <button @click.stop="isDrawerOpen = true" class="font-bold text-sm md:text-base uppercase tracking-widest hover:text-white/70 hover:scale-105 transition-all border border-white/20 px-3 py-1.5 md:px-4 md:py-2 rounded-lg bg-white/10 backdrop-blur-md flex items-center">
                 <svg class="w-4 h-4 md:w-5 md:h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
                 <span class="hidden sm:block">Episodes</span>

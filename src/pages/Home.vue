@@ -2,8 +2,7 @@
 import { ref, onMounted } from 'vue'
 import HeroBanner from '../components/home/HeroBanner.vue'
 import ContentRow from '../components/home/ContentRow.vue'
-import HomeService from '../services/home.service'
-import MasalaService from '../services/masala.service'
+import ContentService from '@/services/ContentService'
 import { useAuth } from '@/store/useAuth'
 
 const isLoading = ref(true)
@@ -11,77 +10,110 @@ const sliderData = ref([])
 const homeSections = ref([])
 const { userId } = useAuth()
 
+// Helper to safely resolve image paths to absolute URLs dynamically
+const resolveImage = (path) => {
+  const baseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/api\/v1\/?$/, '')
+  if (!path) return '/assets/placeholder.png'
+  if (path.startsWith('http')) return path
+  return `${baseUrl}/${path.replace(/^\//, '')}`
+}
+
 onMounted(async () => {
   try {
     isLoading.value = true
-    const [response, masalaResponse, langResponse, genreResponse] = await Promise.all([
-      HomeService.getHomeData(userId.value || 1),
-      MasalaService.getMasala(1, 'rand'),
-      HomeService.getLanguages(),
-      HomeService.getGenres()
+    const [homeRes, masalaRes, langRes, genreRes] = await Promise.all([
+      ContentService.getHome(1),
+      ContentService.getMasala(1),
+      ContentService.getLanguages(),
+      ContentService.getGenres()
     ])
-    const appData = response?.Niox_Play_App || {}
+    
+    // Safely extract Niox_Play_App data from the responses
+    const homeData = homeRes?.Niox_Play_App || {}
+    const masalaData = masalaRes?.Niox_Play_App || {}
+    const langData = langRes?.Niox_Play_App || []
+    const genreData = genreRes?.Niox_Play_App || []
     
     // Map the slider data for the HeroBanner
-    sliderData.value = (appData.slider || []).map(item => ({
-      id: item.slider_post_id,
-      title: item.slider_title,
-      type: item.slider_type?.toLowerCase() === 'shows' ? 'show' : 'movie',
-      image: item.slider_image,
-      quality: item.video_access,
-      rating: item.lang_cat_name || 'U/A 16+',
+    const sliderList = homeData.slider || homeData.banners || []
+    sliderData.value = sliderList.map(item => ({
+      id: item.id || item.slider_post_id,
+      title: item.title || item.slider_title,
+      type: (item.type || item.slider_type)?.toLowerCase() === 'shows' ? 'show' : 'movie',
+      image: resolveImage(item.image || item.slider_image),
+      quality: item.quality || item.video_access || 'HD',
+      rating: item.rating || item.lang_cat_name || 'U/A 16+',
       description: '' // Backend currently doesn't provide a description for the slider
     }))
 
     // Map dynamically generated Home Sections
-    const mappedSections = (appData.home_sections || []).map(section => ({
-      id: section.home_id,
-      title: section.home_title,
-      items: (section.home_content || []).map(video => ({
-        id: video.video_id,
-        title: video.video_title,
-        image: video.video_image,
-        type: video.video_type?.toLowerCase() === 'shows' ? 'show' : 'movie',
-        match: video.video_access, // Maps to "Free" / "Paid"
-        year: video.movie_duration // Maps to duration or year
+    const sectionList = homeData.home_sections || homeData.sections || []
+    const mappedSections = sectionList.map(section => ({
+      id: section.id || section.home_id,
+      title: section.title || section.home_title || section.section_name,
+      items: (section.data || section.home_content || []).map(video => ({
+        id: video.id || video.video_id || video.movie_id || video.show_id,
+        title: video.title || video.video_title || video.movie_title || video.show_title,
+        image: resolveImage(video.image || video.video_image || video.movie_poster || video.show_poster),
+        type: (video.video_type || video.type)?.toLowerCase() === 'shows' ? 'show' : 'movie',
+        match: video.match || video.video_access, // Maps to "Free" / "Paid"
+        year: video.year || video.movie_duration || video.release_date
       }))
     }))
 
-    // Optionally append upcoming movies as its own section
-    if (appData.upcoming_movies?.length > 0) {
-      mappedSections.push({
-        id: 'upcoming-movies',
-        title: 'Upcoming Movies',
-        items: appData.upcoming_movies.map(video => ({
-          id: video.movie_id,
-          title: video.movie_title,
-          image: video.movie_poster,
-          type: 'movie',
-          match: video.movie_access,
-          year: video.movie_duration
+    // Extract and prepend Recently Watched
+    const recentlyWatchedArray = homeData.recently_watched || []
+    if (recentlyWatchedArray.length > 0) {
+      mappedSections.unshift({
+        id: 'recently-watched',
+        title: 'Recently Watched',
+        items: recentlyWatchedArray.map(w => ({
+          id: w.video_id,
+          title: w.video_type || 'Video',
+          image: resolveImage(w.video_thumb_image),
+          type: w.video_type?.toLowerCase() === 'shows' ? 'show' : 'movie',
+          match: 'Resume',
+          year: ''
         }))
       })
     }
 
-    // Optionally append upcoming series as its own section
-    if (appData.upcoming_series?.length > 0) {
+    // Extract and append Upcoming Movies
+    const upcomingMoviesArray = homeData.upcoming_movies || []
+    if (upcomingMoviesArray.length > 0) {
       mappedSections.push({
-        id: 'upcoming-series',
-        title: 'Upcoming Series',
-        items: appData.upcoming_series.map(video => ({
-          id: video.show_id,
-          title: video.show_title,
-          image: video.show_poster,
+        id: 'upcoming-movies',
+        title: 'Upcoming Movies',
+        items: upcomingMoviesArray.map(m => ({
+          id: m.movie_id || m.id,
+          title: m.movie_title || m.title || 'Untitled',
+          image: resolveImage(m.movie_poster || m.image),
+          type: 'movie',
+          match: m.movie_access || 'Upcoming',
+          year: m.movie_duration || 'Soon'
+        }))
+      })
+    }
+
+    // Extract and append Upcoming Shows
+    const upcomingShowsArray = homeData.upcoming_series || []
+    if (upcomingShowsArray.length > 0) {
+      mappedSections.push({
+        id: 'upcoming-shows',
+        title: 'Upcoming Shows',
+        items: upcomingShowsArray.map(s => ({
+          id: s.show_id || s.id,
+          title: s.show_title || s.title || 'Untitled',
+          image: resolveImage(s.show_poster || s.image),
           type: 'show',
-          match: video.show_access
+          match: s.show_access || 'Upcoming',
+          year: 'Soon'
         }))
       })
     }
 
     // Extract and append Masala Shorts
-    const masalaData = masalaResponse?.Niox_Play_App || masalaResponse?.data || masalaResponse || {}
-    const masalaArray = Array.isArray(masalaData) ? masalaData : (masalaData.masala || masalaData.masala_list || masalaData.videos || masalaData.data || [])
-    
+    const masalaArray = Array.isArray(masalaData) ? masalaData : (masalaData.data || masalaData.masala || [])
     if (masalaArray.length > 0) {
       mappedSections.push({
         id: 'masala-shorts',
@@ -89,7 +121,7 @@ onMounted(async () => {
         items: masalaArray.map(m => ({
           id: m.masala_id || m.id || m.video_id || m.movie_id,
           title: m.masala_name || m.masala_title || m.video_title || m.title || m.movie_title || 'Untitled',
-          image: m.masala_poster || m.masala_image || m.video_image || m.image || m.movie_poster || m.poster || m.slider_image || 'https://nioxott.test/admin_assets/images/placeholder.png',
+          image: resolveImage(m.masala_poster || m.masala_image || m.video_image || m.image || m.movie_poster || m.poster || m.slider_image),
           type: 'masala',
           match: m.views ? `${m.views} Views` : 'Trending',
           year: 'Short'
@@ -98,9 +130,7 @@ onMounted(async () => {
     }
 
     // Extract and append Languages
-    const langData = langResponse?.Niox_Play_App || langResponse?.data || langResponse || {}
-    const langArray = Array.isArray(langData) ? langData : (langData.languages || langData.data || [])
-    
+    const langArray = Array.isArray(langData) ? langData : (langData.data || langData.languages || [])
     if (langArray.length > 0) {
       mappedSections.push({
         id: 'languages',
@@ -108,7 +138,7 @@ onMounted(async () => {
         items: langArray.map(l => ({
           id: l.language_id || l.id,
           title: l.language_name || l.name || 'Unknown',
-          image: l.language_image || l.image || 'https://nioxott.test/admin_assets/images/placeholder.png',
+          image: resolveImage(l.language_image || l.image),
           type: 'language',
           match: 'Explore',
           year: 'Language'
@@ -117,9 +147,7 @@ onMounted(async () => {
     }
 
     // Extract and append Genres
-    const genreData = genreResponse?.Niox_Play_App || genreResponse?.data || genreResponse || {}
-    const genreArray = Array.isArray(genreData) ? genreData : (genreData.genres || genreData.data || [])
-    
+    const genreArray = Array.isArray(genreData) ? genreData : (genreData.data || genreData.genres || [])
     if (genreArray.length > 0) {
       mappedSections.push({
         id: 'genres',
@@ -127,7 +155,7 @@ onMounted(async () => {
         items: genreArray.map(g => ({
           id: g.genre_id || g.id,
           title: g.genre_name || g.name || 'Unknown',
-          image: g.genre_image || g.image || 'https://nioxott.test/admin_assets/images/placeholder.png',
+          image: resolveImage(g.genre_image || g.image),
           type: 'genre',
           match: 'Explore',
           year: 'Genre'

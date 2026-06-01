@@ -24,9 +24,10 @@ const fetchWatchlist = async () => {
       else if (rawType === 'masala' || rawType === 'short' || item.masala_id) type = 'masala'
 
       return {
-        id: item.masala_id || item.video_id || item.movie_id || item.show_id || item.id,
-        title: item.masala_name || item.masala_title || item.video_title || item.movie_title || item.show_title || item.title || 'Untitled',
-        image: item.masala_poster || item.movie_poster || item.show_poster || item.poster || item.masala_image || item.video_image || item.image || 'https://nioxott.test/admin_assets/images/placeholder.png',
+        id: item.post_id || item.masala_id || item.video_id || item.movie_id || item.show_id || item.id,
+        slug: item.video_slug || item.series_slug || item.slug || '',
+        title: item.post_title || item.masala_name || item.masala_title || item.video_title || item.movie_title || item.show_title || item.title || 'Untitled',
+        image: item.post_image || item.masala_poster || item.movie_poster || item.show_poster || item.poster || item.masala_image || item.video_image || item.image || '/assets/placeholder.png',
         type,
         match: item.masala_access || item.video_access || item.movie_access || item.show_access || 'Free'
       }
@@ -44,12 +45,13 @@ const fetchWatchlist = async () => {
 onMounted(fetchWatchlist)
 
 const navigateToItem = (item) => {
+  const targetId = item.slug || item.id
   if (item.type === 'show') {
-    router.push(`/shows/details/${item.id}`)
+    router.push(`/shows/details/${targetId}`)
   } else if (item.type === 'masala') {
-    router.push(`/masala/details/${item.id}`)
+    router.push(`/masala/details/${targetId}`)
   } else {
-    router.push(`/movie/details/${item.id}`)
+    router.push(`/movie/details/${targetId}`)
   }
 }
 </script>
@@ -90,7 +92,7 @@ const navigateToItem = (item) => {
         @click="navigateToItem(item)"
         class="relative aspect-[2/3] rounded-lg overflow-hidden cursor-pointer transform transition-all duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] group/card hover:scale-[1.10] hover:shadow-[0_20px_40px_rgba(0,0,0,0.8)] hover:z-50 bg-[#1a1c23] border border-white/5"
       >
-        <img :src="item.image" :alt="item.title" @error="e => e.target.src='https://nioxott.test/admin_assets/images/placeholder.png'" class="w-full h-full object-cover transition-transform duration-700 group-hover/card:scale-110" loading="lazy" />
+        <img :src="item.image" :alt="item.title" @error="e => e.target.src='/assets/placeholder.png'" class="w-full h-full object-cover transition-transform duration-700 group-hover/card:scale-110" loading="lazy" />
         
         <!-- Hover Info Overlay -->
         <div class="absolute inset-0 bg-gradient-to-t from-[#090a0f] via-[#090a0f]/60 to-transparent opacity-0 group-hover/card:opacity-100 transition-opacity duration-500 flex flex-col justify-end p-3 md:p-4">
