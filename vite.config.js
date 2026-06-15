@@ -25,12 +25,12 @@ export default defineConfig({
         orientation: 'portrait',
         icons: [
           {
-            src: '@/assets/logo/logo-icon.png',
+            src: '/assets/logo192.png',
             sizes: '192x192',
             type: 'image/png'
           },
           {
-            src: '@/assets/logo/logo-icon.png',
+            src: '/assets/logo512.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any maskable'
