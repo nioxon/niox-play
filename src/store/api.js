@@ -2,7 +2,7 @@ import axios from 'axios';
 import { useToast } from './useToast';
 
 // Define the base URL explicitly to avoid old .env variables pointing to ott-api.test
-const API_BASE_URL = 'https://ott-api.test/api/v1';
+const API_BASE_URL = 'https://nioxplay.nioxon.cloud/api/v1';
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
