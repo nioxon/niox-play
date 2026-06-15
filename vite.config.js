@@ -25,12 +25,12 @@ export default defineConfig({
         orientation: 'portrait',
         icons: [
           {
-            src: 'assets/Niox-Play-192.png',
+            src: '@/assets/logo/logo-icon.png',
             sizes: '192x192',
             type: 'image/png'
           },
           {
-            src: 'assets/Niox-Play-512.png',
+            src: '@/assets/logo/logo-icon.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any maskable'
