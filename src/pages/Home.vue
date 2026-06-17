@@ -18,6 +18,13 @@ const resolveImage = (path) => {
   return `${baseUrl}/${path.replace(/^\//, '')}`
 }
 
+const decodeHtml = (html) => {
+  if (!html) return '';
+  const txt = document.createElement('textarea');
+  txt.innerHTML = html;
+  return txt.value.replace(/<[^>]*>?/gm, ''); // Strip HTML tags
+}
+
 onMounted(async () => {
   try {
     isLoading.value = true
@@ -43,7 +50,10 @@ onMounted(async () => {
       image: resolveImage(item.image || item.slider_image),
       quality: item.quality || item.video_access || 'HD',
       rating: item.rating || item.lang_cat_name || 'U/A 16+',
-      description: '' // Backend currently doesn't provide a description for the slider
+      description: decodeHtml(item.slider_desc || ''),
+      trailer: item.slider_video || '',
+      year: item.slider_duration || '',
+      seasons: item.slider_seasons || ''
     }))
 
     // Map dynamically generated Home Sections

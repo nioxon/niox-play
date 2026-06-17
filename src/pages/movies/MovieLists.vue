@@ -80,6 +80,19 @@ const fetchMovies = async (loadMore = false) => {
       response = await MovieService.getMoviesFilter(currentPage.value, filterData)
     }
 
+    const getCleanImageUrl = (url) => {
+      if (!url) return '/assets/placeholder.png'
+      const doubleUrlMatch = url.match(/https?:\/\/[^\/]+\/(https?:\/\/.*)/)
+      if (doubleUrlMatch) {
+        return doubleUrlMatch[1]
+      }
+      if (!url.startsWith('http') && !url.startsWith('blob:') && !url.startsWith('data:')) {
+        const baseUrl = 'https://nioxplay.nioxon.cloud'
+        return `${baseUrl}/${url.replace(/^\//, '')}`
+      }
+      return url
+    }
+
     const appData = response?.Niox_Play_App || response?.data || []
     const moviesArray = Array.isArray(appData) ? appData : (appData.movies || appData.data || [])
     
@@ -87,7 +100,7 @@ const fetchMovies = async (loadMore = false) => {
       id: m.movie_id || m.id,
       slug: m.video_slug || m.slug || '',
       title: m.movie_title || m.title,
-      image: m.movie_poster || m.poster || m.movie_image || m.image || '/assets/placeholder.png',
+      image: getCleanImageUrl(m.movie_poster || m.poster || m.movie_image || m.image),
       duration: m.movie_duration || m.duration,
       match: m.movie_access || m.access || 'Free'
     }))
