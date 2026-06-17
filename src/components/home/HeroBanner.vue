@@ -23,10 +23,6 @@ const currentShow = computed(() => props.bannerData[currentIndex.value] || {})
 const isVisible = ref(false)
 const isWatchlistLoading = ref(false)
 
-const videoRef = ref(null)
-const isMuted = ref(true)
-const isVideoLoaded = ref(false)
-
 let interval
 let fadeTimeout
 
@@ -52,19 +48,17 @@ const prevShow = () => {
 
 const nextShowManual = () => {
   nextShow()
-  if (isMuted.value) setAutoPlay()
+  setAutoPlay()
 }
 
 const prevShowManual = () => {
   prevShow()
-  if (isMuted.value) setAutoPlay()
+  setAutoPlay()
 }
 
 const setAutoPlay = () => {
   clearInterval(interval)
-  if (isMuted.value) {
-    interval = setInterval(nextShow, 12000)
-  }
+  interval = setInterval(nextShow, 12000)
 }
 
 const setIndicator = (index) => {
@@ -78,21 +72,7 @@ const setIndicator = (index) => {
     setAutoPlay()
   }, 400)
 }
-
-const toggleMute = () => {
-  isMuted.value = !isMuted.value
-  if (!isMuted.value) {
-    // Pause autoplay carousel when the user actively unmutes to watch the trailer
-    clearInterval(interval)
-  } else {
-    // Resume autoplay when muted
-    setAutoPlay()
-  }
-}
-
-watch(currentIndex, () => {
-  isVideoLoaded.value = false
-})
+// Removed video watch triggers
 
 // Touch (Swipe) Gestures
 let touchStartX = 0
@@ -178,28 +158,13 @@ onUnmounted(() => {
     <!-- Background Image -->
     <div class="absolute inset-0 bg-[#090a0f]">
       <div class="absolute inset-0 transition-opacity duration-500 ease-in-out" :class="isVisible ? 'opacity-100' : 'opacity-0'">
-        <!-- Video Trailer (Fades in when ready) -->
-        <video
-          ref="videoRef"
-          :key="'vid-' + currentShow.id"
-          class="absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-1000 ease-in-out"
-          :class="isVideoLoaded ? 'opacity-100' : 'opacity-0'"
-          :src="currentShow.trailer || 'https://vjs.zencdn.net/v/oceans.mp4'"
-          autoplay
-          loop
-          playsinline
-          :muted="isMuted"
-          crossorigin="anonymous"
-          @playing="isVideoLoaded = true"
-        ></video>
-        
-        <!-- Poster Thumbnail (Fades out seamlessly when video plays) -->
+        <!-- Poster Thumbnail -->
         <img 
           :key="'img-' + currentShow.id"
           :src="currentShow.image" 
           :alt="currentShow.title" 
           class="absolute inset-0 w-full h-full object-cover object-top transform transition-all duration-[15000ms] ease-out" 
-          :class="[isVisible ? 'scale-105' : 'scale-100', isVideoLoaded ? 'opacity-0' : 'opacity-90']" 
+          :class="[isVisible ? 'scale-105 opacity-90' : 'scale-100 opacity-0']" 
         />
       </div>
       <!-- Gradients for blending -->
@@ -245,19 +210,8 @@ onUnmounted(() => {
       </div>
     </div>
     
-    <!-- Trailer Controls & Maturity Rating (Netflix/Hotstar Style) -->
-    <div class="absolute bottom-28 md:bottom-32 right-0 z-40 flex items-center justify-end space-x-4 transition-all duration-700 delay-700 transform" :class="isVisible ? 'opacity-100 translate-x-0' : 'opacity-0 translate-x-8'">
-      <!-- Mute/Unmute Toggle -->
-      <button @click.stop="toggleMute" class="p-2.5 md:p-3 rounded-full bg-black/20 hover:bg-white/20 backdrop-blur-xl border border-white/30 text-white transition-all shadow-[0_0_20px_rgba(0,0,0,0.5)] hover:scale-110 group hidden md:block">
-        <svg v-if="isMuted" class="w-4 h-4 md:w-5 md:h-5 opacity-70 group-hover:opacity-100 transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"></path>
-        </svg>
-        <svg v-else class="w-4 h-4 md:w-5 md:h-5 opacity-70 group-hover:opacity-100 transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
-        </svg>
-      </button>
-      
+    <!-- Maturity Rating (Netflix/Hotstar Style) -->
+    <div class="absolute bottom-28 md:bottom-32 right-0 z-40 flex items-center justify-end transition-all duration-700 delay-700 transform" :class="isVisible ? 'opacity-100 translate-x-0' : 'opacity-0 translate-x-8'">
       <!-- Maturity Rating Box -->
       <div class="bg-black/40 backdrop-blur-md border-l-[3px] md:border-l-4 border-white text-white/90 text-xs md:text-sm font-bold px-3 py-1.5 md:px-4 md:py-2 rounded-l-md shadow-lg flex items-center">
         {{ currentShow.rating }}
@@ -274,8 +228,7 @@ onUnmounted(() => {
         :class="currentIndex === index ? 'w-8 md:w-12 h-1.5 md:h-2 bg-white/30' : 'w-1.5 h-1.5 md:w-2 md:h-2 bg-white/40 hover:bg-white/70'"
       >
         <!-- Filling progress bar for active item -->
-        <div v-if="currentIndex === index && isMuted" class="absolute top-0 left-0 h-full bg-white animate-progress" style="animation-duration: 12s;"></div>
-        <div v-else-if="currentIndex === index && !isMuted" class="absolute top-0 left-0 h-full w-full bg-white"></div>
+        <div v-if="currentIndex === index" class="absolute top-0 left-0 h-full bg-white animate-progress" style="animation-duration: 12s;"></div>
       </button>
     </div>
   </div>
