@@ -87,7 +87,7 @@ const fetchMovies = async (loadMore = false) => {
         return doubleUrlMatch[1]
       }
       if (!url.startsWith('http') && !url.startsWith('blob:') && !url.startsWith('data:')) {
-        const baseUrl = 'https://nioxplay.nioxon.cloud'
+        const baseUrl = (import.meta.env.VITE_API_BASE_URL || 'https://nioxplay.nioxon.cloud').replace(/\/api\/v1\/?$/, '')
         return `${baseUrl}/${url.replace(/^\//, '')}`
       }
       return url
