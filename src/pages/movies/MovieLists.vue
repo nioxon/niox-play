@@ -4,6 +4,7 @@ import { useRouter, useRoute } from 'vue-router'
 import ContentRow from '@/components/home/ContentRow.vue'
 import MovieService from '@/services/movie.service'
 import HomeService from '@/services/home.service'
+import { resolveMediaUrl } from '@/store/api'
 
 const router = useRouter()
 const route = useRoute()
@@ -86,11 +87,7 @@ const fetchMovies = async (loadMore = false) => {
       if (doubleUrlMatch) {
         return doubleUrlMatch[1]
       }
-      if (!url.startsWith('http') && !url.startsWith('blob:') && !url.startsWith('data:')) {
-        const baseUrl = (import.meta.env.VITE_API_BASE_URL || 'https://nioxplay.nioxon.cloud').replace(/\/api\/v1\/?$/, '')
-        return `${baseUrl}/${url.replace(/^\//, '')}`
-      }
-      return url
+      return resolveMediaUrl(url)
     }
 
     const appData = response?.Niox_Play_App || response?.data || []

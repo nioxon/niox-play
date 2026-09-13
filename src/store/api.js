@@ -1,20 +1,94 @@
 import axios from 'axios';
 import { useToast } from './useToast';
 
-// Define the base URL dynamically via environment variables, falling back to production cloud
-// const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://nioxplay.nioxon.cloud/api/v1';
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://ott-api.test/api/v1';
+// Base API URL configuration supporting dual environments dynamically:
+// Local Dev: https://ott-api.test/api/v1 (or http://localhost:8001/api/v1)
+// Production Cloud: https://nioxplay.nioxon.cloud/api/v1
+// In-Bus Local Node: ${window.location.origin}/api/v1
+export const getBaseUrl = () => {
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname.toLowerCase();
+    const port = window.location.port;
+
+    // 1. In-bus local server node (if accessing on port 8080/8000 or local captive bus IP)
+    if (port === '8080' || port === '8000' || host === '192.168.4.1' || host === 'nioxplay.local') {
+      return `${window.location.origin}/api/v1`;
+    }
+
+    // 2. Production online cloud streaming (nioxplay.com)
+    if (
+      host === 'nioxplay.com' ||
+      host.endsWith('.nioxplay.com') ||
+      host.endsWith('.nioxon.cloud') ||
+      host.endsWith('.nioxon.ink')
+    ) {
+      return 'https://nioxplay.nioxon.cloud/api/v1';
+    }
+
+    // 3. Local dev environments (e.g. localhost, *.test)
+    const isLocal =
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host.endsWith('.test') ||
+      host.endsWith('.local') ||
+      host.startsWith('192.168.') ||
+      host.startsWith('10.');
+
+    if (isLocal) {
+      const envUrl = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL;
+      if (envUrl && (envUrl.includes('localhost') || envUrl.includes('.test') || envUrl.includes('127.0.0.1'))) {
+        return envUrl.replace(/\/+$/, '');
+      }
+      return 'https://ott-api.test/api/v1';
+    }
+  }
+
+  const envUrl = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL;
+  if (envUrl) return envUrl.replace(/\/+$/, '');
+
+  return import.meta.env.PROD
+    ? 'https://nioxplay.nioxon.cloud/api/v1'
+    : 'https://ott-api.test/api/v1';
+};
+
+// Helper for media/image/video asset URLs
+export const resolveMediaUrl = (path) => {
+  if (!path) return '/assets/placeholder.png';
+  if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('blob:') || path.startsWith('data:')) {
+    return path;
+  }
+  const cleanPath = path.replace(/^\/+/, '');
+  
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname.toLowerCase();
+    const port = window.location.port;
+
+    // In-bus local server node -> load directly from local origin
+    if (port === '8080' || port === '8000' || host === '192.168.4.1' || host === 'nioxplay.local') {
+      return `${window.location.origin}/${cleanPath}`;
+    }
+
+    // Production -> recommended CDN https://cdn.nioxplay.com or OTT API
+    if (host.includes('nioxplay.com') || host.includes('nioxon.cloud')) {
+      return `https://cdn.nioxplay.com/${cleanPath}`;
+    }
+  }
+
+  const baseUrl = getBaseUrl().replace(/\/api\/v1\/?$/, '');
+  return `${baseUrl}/${cleanPath}`;
+};
 
 const apiClient = axios.create({
-  baseURL: API_BASE_URL,
+  baseURL: getBaseUrl(),
   headers: {
     'Accept': 'application/json',
     'Content-Type': 'application/json',
   }
 });
 
-// Request Interceptor: Attach Bearer Token automatically
+// Request Interceptor: Attach Bearer Token automatically & set environment baseURL
 apiClient.interceptors.request.use((config) => {
+  config.baseURL = getBaseUrl();
   const storedUser = localStorage.getItem('niox_user');
   if (storedUser) {
     const user = JSON.parse(storedUser);

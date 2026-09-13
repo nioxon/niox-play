@@ -4,6 +4,7 @@ import HeroBanner from '../components/home/HeroBanner.vue'
 import ContentRow from '../components/home/ContentRow.vue'
 import ContentService from '@/services/ContentService'
 import { useAuth } from '@/store/useAuth'
+import { resolveMediaUrl } from '@/store/api'
 
 const isLoading = ref(true)
 const sliderData = ref([])
@@ -12,10 +13,7 @@ const { userId } = useAuth()
 
 // Helper to safely resolve image paths to absolute URLs dynamically
 const resolveImage = (path) => {
-  const baseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/api\/v1\/?$/, '')
-  if (!path) return '/assets/placeholder.png'
-  if (path.startsWith('http')) return path
-  return `${baseUrl}/${path.replace(/^\//, '')}`
+  return resolveMediaUrl(path)
 }
 
 const decodeHtml = (html) => {
