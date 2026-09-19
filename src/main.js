@@ -4,6 +4,7 @@ import App from './App.vue'
 import router from './routes/index'
 import axios from 'axios'
 import { useToast } from '@/store/useToast'
+import { initCapacitorApp } from '@/services/CapacitorService'
 
 const app = createApp(App)
 
@@ -28,3 +29,6 @@ axios.interceptors.response.use(
 
 app.use(router)
 app.mount('#app')
+
+// Initialize Capacitor Mobile Platform & Hardware Handlers
+initCapacitorApp(router)

@@ -14,7 +14,9 @@ import WatchMasala from '@/pages/masala/WatchMasala.vue'
 import Login from '@/pages/auth/Login.vue'
 import Signup from '@/pages/auth/Signup.vue'
 import Watchlist from '@/pages/Watchlist.vue'
-
+import BusBooking from '@/pages/travel/BusBooking.vue'
+import MyTickets from '@/pages/travel/MyTickets.vue'
+import FoodHalts from '@/pages/travel/FoodHalts.vue'
 
 const routes = [
   { path: '/', component: Home },
@@ -33,14 +35,21 @@ const routes = [
   { path: '/masala-show/:id', component: WatchMasala },
   { path: '/login', component: Login },
   { path: '/signup', component: Signup },
-  { path: '/watchlist', component: Watchlist }
+  { path: '/watchlist', component: Watchlist },
+  
+  // 🚌 TakeBus Travel & Transit Hub
+  { path: '/travel', component: BusBooking },
+  { path: '/travel/bus', component: BusBooking },
+  { path: '/travel/tickets', component: MyTickets },
+  { path: '/travel/halts', component: FoodHalts },
+  { path: '/travel/food', component: FoodHalts }
 ]
 
 const router = createRouter({
   history: createWebHistory(),
   routes,
   scrollBehavior() {
-    return { top: 0, behavior: 'smooth' } // Always scroll to top when opening a new page
+    return { top: 0, behavior: 'smooth' }
   }
 })
 
