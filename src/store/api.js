@@ -1,21 +1,93 @@
 import axios from 'axios';
 import { useToast } from './useToast';
 
-// Base API URL configuration supporting dual environments dynamically:
-// Local Dev: https://ott-api.test/api/v1 (or http://localhost:8001/api/v1)
-// Production Cloud: https://nioxplay.nioxon.cloud/api/v1
-// In-Bus Local Node: ${window.location.origin}/api/v1
+// ================= HYBRID DUAL-MODE (EDGE-FIRST / CLOUD-FALLBACK) CONNECTIVITY ENGINE =================
+// Mode 1: LOCAL_BUS_EDGE -> In-Bus Wi-Fi hardware box (100% Free Zero-Data Streaming)
+// Mode 2: CLOUD_STREAMING -> Outside the bus via 4G/5G mobile data or home Wi-Fi (Cloudflare CDN)
+
+export const connectionState = {
+  mode: 'CLOUD_STREAMING', // 'LOCAL_BUS_EDGE' | 'CLOUD_STREAMING' | 'OFFLINE_STANDALONE'
+  isLocalBus: false,
+  apiBase: 'https://nioxplay.nioxon.cloud/api/v1',
+  mediaBase: 'https://cdn.nioxplay.com',
+  badge: '☁️ Cloud Streaming',
+  lastProbedAt: null
+};
+
+/**
+ * ⚡ Probes candidate local in-bus hardware box endpoints with a fast 1200ms timeout
+ */
+export const checkEdgeConnectivity = async () => {
+  if (typeof window === 'undefined') return false;
+
+  const candidateEdgeEndpoints = [
+    `${window.location.origin}/api/v1/ping`,
+    'http://192.168.1.2:3000/api/v1/ping',
+    'http://192.168.1.2/api/v1/ping',
+    'http://192.168.4.1/api/v1/ping',
+    'http://nioxplay.local/api/v1/ping'
+  ];
+
+  for (const endpoint of candidateEdgeEndpoints) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 1200);
+
+      const res = await fetch(endpoint, {
+        method: 'GET',
+        signal: controller.signal,
+        cache: 'no-store'
+      });
+      clearTimeout(timeoutId);
+
+      if (res.ok) {
+        const rootOrigin = endpoint.replace(/\/api\/v1\/ping$/, '');
+        connectionState.mode = 'LOCAL_BUS_EDGE';
+        connectionState.isLocalBus = true;
+        connectionState.apiBase = `${rootOrigin}/api/v1`;
+        connectionState.mediaBase = rootOrigin;
+        connectionState.badge = '⚡ Onboard Bus Wi-Fi (Zero Mobile Data)';
+        connectionState.lastProbedAt = Date.now();
+        return true;
+      }
+    } catch {
+      // Continue to next probe
+    }
+  }
+
+  // Fallback to Cloud mode
+  connectionState.mode = 'CLOUD_STREAMING';
+  connectionState.isLocalBus = false;
+  connectionState.apiBase = import.meta.env.PROD
+    ? 'https://nioxplay.nioxon.cloud/api/v1'
+    : 'https://ott-api.test/api/v1';
+  connectionState.mediaBase = 'https://cdn.nioxplay.com';
+  connectionState.badge = '☁️ NioxPlay Cloud';
+  connectionState.lastProbedAt = Date.now();
+  return false;
+};
+
+// Auto-run discovery on app start & network status changes
+if (typeof window !== 'undefined') {
+  checkEdgeConnectivity();
+  window.addEventListener('online', () => checkEdgeConnectivity());
+}
+
 export const getBaseUrl = () => {
+  if (connectionState.isLocalBus && connectionState.apiBase) {
+    return connectionState.apiBase;
+  }
+
   if (typeof window !== 'undefined') {
     const host = window.location.hostname.toLowerCase();
     const port = window.location.port;
 
-    // 1. In-bus local server node (if accessing on port 8080/8000 or local captive bus IP)
-    if (port === '8080' || port === '8000' || host === '192.168.4.1' || host === 'nioxplay.local') {
+    // 1. Direct browser access to in-bus local captive box
+    if (port === '8080' || port === '8000' || port === '3000' || host === '192.168.4.1' || host === '192.168.1.2' || host === 'nioxplay.local') {
       return `${window.location.origin}/api/v1`;
     }
 
-    // 2. Production online cloud streaming (nioxplay.com)
+    // 2. Production online cloud streaming (nioxplay.com / nioxon.cloud)
     if (
       host === 'nioxplay.com' ||
       host.endsWith('.nioxplay.com') ||
@@ -51,24 +123,27 @@ export const getBaseUrl = () => {
     : 'https://ott-api.test/api/v1';
 };
 
-// Helper for media/image/video asset URLs
+// Helper for media/image/video asset URLs (switches between local NVMe SSD and Cloudflare CDN)
 export const resolveMediaUrl = (path) => {
   if (!path) return '/assets/placeholder.png';
   if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('blob:') || path.startsWith('data:')) {
     return path;
   }
   const cleanPath = path.replace(/^\/+/, '');
+
+  // If connected to local bus box, stream directly from onboard SSD
+  if (connectionState.isLocalBus && connectionState.mediaBase) {
+    return `${connectionState.mediaBase}/${cleanPath}`;
+  }
   
   if (typeof window !== 'undefined') {
     const host = window.location.hostname.toLowerCase();
     const port = window.location.port;
 
-    // In-bus local server node -> load directly from local origin
-    if (port === '8080' || port === '8000' || host === '192.168.4.1' || host === 'nioxplay.local') {
+    if (port === '8080' || port === '8000' || port === '3000' || host === '192.168.4.1' || host === '192.168.1.2' || host === 'nioxplay.local') {
       return `${window.location.origin}/${cleanPath}`;
     }
 
-    // Production -> recommended CDN https://cdn.nioxplay.com or OTT API
     if (host.includes('nioxplay.com') || host.includes('nioxon.cloud')) {
       return `https://cdn.nioxplay.com/${cleanPath}`;
     }
