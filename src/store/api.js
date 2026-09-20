@@ -20,8 +20,11 @@ export const connectionState = {
 export const checkEdgeConnectivity = async () => {
   if (typeof window === 'undefined') return false;
 
+  const host = window.location.hostname.toLowerCase();
+  const isCloudHost = host === 'nioxplay.com' || host.endsWith('.nioxplay.com') || host.endsWith('.nioxon.cloud') || host.endsWith('.nioxon.ink');
+
   const candidateEdgeEndpoints = [
-    `${window.location.origin}/api/v1/ping`,
+    ...(isCloudHost ? [] : [`${window.location.origin}/api/v1/ping`]),
     'http://192.168.1.2:3000/api/v1/ping',
     'http://192.168.1.2/api/v1/ping',
     'http://192.168.4.1/api/v1/ping',
@@ -40,7 +43,8 @@ export const checkEdgeConnectivity = async () => {
       });
       clearTimeout(timeoutId);
 
-      if (res.ok) {
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok && contentType.includes('application/json')) {
         const rootOrigin = endpoint.replace(/\/api\/v1\/ping$/, '');
         connectionState.mode = 'LOCAL_BUS_EDGE';
         connectionState.isLocalBus = true;
@@ -58,9 +62,7 @@ export const checkEdgeConnectivity = async () => {
   // Fallback to Cloud mode
   connectionState.mode = 'CLOUD_STREAMING';
   connectionState.isLocalBus = false;
-  connectionState.apiBase = import.meta.env.PROD
-    ? 'https://nioxplay.nioxon.cloud/api/v1'
-    : 'https://ott-api.test/api/v1';
+  connectionState.apiBase = 'https://nioxplay.nioxon.cloud/api/v1';
   connectionState.mediaBase = 'https://cdn.nioxplay.com';
   connectionState.badge = '☁️ NioxPlay Cloud';
   connectionState.lastProbedAt = Date.now();
@@ -74,7 +76,7 @@ if (typeof window !== 'undefined') {
 }
 
 export const getBaseUrl = () => {
-  if (connectionState.isLocalBus && connectionState.apiBase) {
+  if (connectionState.isLocalBus && connectionState.apiBase && !connectionState.apiBase.includes('nioxplay.com')) {
     return connectionState.apiBase;
   }
 
