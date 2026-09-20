@@ -1,8 +1,13 @@
 import apiClient, { postNioxData } from '../store/api';
 
 export default {
+  sendOtp(phone, action = 'login') {
+    const cleanPhone = String(phone).replace(/[^0-9]/g, '').slice(-10);
+    return postNioxData('/send_otp', { phone: cleanPhone, mobile: cleanPhone, action });
+  },
   login(phone, otp) {
-    return postNioxData('/login', { phone: String(phone), otp: String(otp) });
+    const cleanPhone = String(phone).replace(/[^0-9]/g, '').slice(-10);
+    return postNioxData('/login', { phone: cleanPhone, otp: String(otp) });
   },
   signup(name, phone, email) {
     return postNioxData('/signup', { name, phone, email });
