@@ -14,6 +14,7 @@ import WatchMasala from '@/pages/masala/WatchMasala.vue'
 import Login from '@/pages/auth/Login.vue'
 import Signup from '@/pages/auth/Signup.vue'
 import Watchlist from '@/pages/Watchlist.vue'
+import Wallet from '@/pages/Wallet.vue'
 import BusBooking from '@/pages/travel/BusBooking.vue'
 import MyTickets from '@/pages/travel/MyTickets.vue'
 import FoodHalts from '@/pages/travel/FoodHalts.vue'
@@ -24,6 +25,7 @@ const routes = [
   { path: '/myspace', component: MySpace },
   { path: '/profile', component: MySpace },
   { path: '/downloads', component: MySpace },
+  { path: '/wallet', component: Wallet },
   { path: '/movies', component: MovieLists },
   { path: '/series', component: ShowLists },
   { path: '/masala', component: MasalaLists },

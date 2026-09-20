@@ -209,7 +209,7 @@ onUnmounted(() => {
           <span class="font-black text-lg sm:text-xl tracking-wider text-white flex items-center gap-1.5">
             NIOX <span class="bg-gradient-to-r from-blue-400 via-indigo-400 to-purple-400 bg-clip-text text-transparent">PLAY</span>
           </span>
-          <span class="text-[9px] uppercase tracking-widest text-blue-400 font-bold -mt-0.5">OTT & In-Bus Entertainment</span>
+          <span class="text-[9px] uppercase tracking-widest text-blue-400 font-bold -mt-0.5">NioxPlay Entertainment</span>
         </div>
       </router-link>
 
@@ -223,7 +223,7 @@ onUnmounted(() => {
       </router-link>
     </header>
 
-    <!-- 3. MAIN DUAL-COLUMN OTT SHOWCASE CONTAINER -->
+    <!-- 3. MAIN DUAL-COLUMN SHOWCASE CONTAINER -->
     <main class="relative z-10 flex-1 max-w-7xl mx-auto w-full px-4 sm:px-8 py-6 md:py-12 flex items-center justify-center">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-center w-full max-w-5xl">
         
@@ -231,7 +231,7 @@ onUnmounted(() => {
         <div class="hidden lg:flex lg:col-span-6 flex-col justify-center space-y-6">
           <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-black tracking-wider uppercase w-max backdrop-blur-md shadow-[0_0_15px_rgba(59,130,246,0.15)]">
             <Sparkles class="w-3.5 h-3.5 animate-pulse text-blue-400" />
-            <span>Next-Gen Smart OTT Platform</span>
+            <span>Next-Gen NioxPlay Platform</span>
           </div>
 
           <h1 class="text-4xl xl:text-5xl font-black text-white leading-tight tracking-tight">
