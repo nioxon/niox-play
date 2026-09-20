@@ -83,11 +83,12 @@ onUnmounted(() => {
   <!-- ========================================================================= -->
   <header 
     :class="[
-      'md:hidden fixed top-0 left-0 right-0 z-40 transition-all duration-300 px-3.5 py-2.5 flex items-center justify-between',
+      'md:hidden fixed top-0 left-0 right-0 z-40 transition-all duration-300 px-3.5 pb-2.5 flex items-center justify-between',
       isScrolled 
         ? 'bg-[#090a0f]/95 backdrop-blur-2xl shadow-[0_4px_30px_rgba(0,0,0,0.8)] border-b border-white/10' 
-        : 'bg-gradient-to-b from-[#090a0f] via-[#090a0f]/80 to-transparent'
+        : 'bg-gradient-to-b from-[#090a0f] via-[#090a0f]/90 to-transparent'
     ]"
+    :style="{ paddingTop: 'max(10px, calc(10px + env(safe-area-inset-top, 0px)))' }"
   >
     <!-- Left: Hamburger Menu + Logo -->
     <div class="flex items-center gap-2.5">
@@ -159,7 +160,10 @@ onUnmounted(() => {
     ]"
   >
     <!-- Drawer Header -->
-    <div class="p-4 border-b border-white/10 flex items-center justify-between bg-slate-950/60 backdrop-blur-md">
+    <div 
+      class="p-4 border-b border-white/10 flex items-center justify-between bg-slate-950/60 backdrop-blur-md"
+      :style="{ paddingTop: 'max(16px, calc(16px + env(safe-area-inset-top, 0px)))' }"
+    >
       <div class="flex items-center gap-2.5">
         <img src="@/assets/logo/logo-icon.png" alt="NIOX Play" class="w-8 h-8 drop-shadow-[0_0_12px_rgba(59,130,246,0.6)]" />
         <div>
@@ -557,7 +561,10 @@ onUnmounted(() => {
   <!-- ========================================================================= -->
   <!-- 4. MOBILE FLOATING BOTTOM DOCK (Home, Movies, Masala (Center), Series, More) -->
   <!-- ========================================================================= -->
-  <nav class="md:hidden fixed bottom-3 left-3 right-3 bg-slate-950/90 backdrop-blur-2xl border border-white/10 rounded-3xl z-40 flex justify-between items-center h-16 px-2.5 shadow-[0_10px_40px_rgba(0,0,0,0.85)] pb-[env(safe-area-inset-bottom)]">
+  <nav 
+    class="md:hidden fixed left-3 right-3 bg-slate-950/90 backdrop-blur-2xl border border-white/10 rounded-3xl z-40 flex justify-between items-center h-16 px-2.5 shadow-[0_10px_40px_rgba(0,0,0,0.85)]"
+    :style="{ bottom: 'max(12px, calc(6px + env(safe-area-inset-bottom, 0px)))' }"
+  >
     <!-- 1. Home -->
     <router-link to="/" class="flex flex-col items-center justify-center flex-1 h-full transition-colors relative group" :class="route.path === '/' ? 'text-blue-400' : 'text-gray-400 hover:text-gray-200'">
       <div class="absolute -top-1 w-6 h-1 bg-blue-500 rounded-b-full shadow-[0_0_10px_rgba(59,130,246,1)] transition-all duration-300" :class="route.path === '/' ? 'opacity-100 scale-100' : 'opacity-0 scale-0'"></div>

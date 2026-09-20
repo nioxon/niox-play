@@ -81,15 +81,26 @@ export const getBaseUrl = () => {
   }
 
   if (typeof window !== 'undefined') {
+    // 1. Native Mobile App (Capacitor Android / iOS) -> Always live Cloud OTT API unless connected to in-bus edge Wi-Fi
+    const isNative = Boolean(
+      (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) ||
+      window.location.protocol === 'capacitor:' ||
+      window.location.protocol === 'ionic:' ||
+      (window.location.hostname === 'localhost' && !import.meta.env.DEV)
+    );
+    if (isNative) {
+      return 'https://nioxplay.nioxon.cloud/api/v1';
+    }
+
     const host = window.location.hostname.toLowerCase();
     const port = window.location.port;
 
-    // 1. Direct browser access to in-bus local captive box
+    // 2. Direct browser access to in-bus local captive box
     if (port === '8080' || port === '8000' || port === '3000' || host === '192.168.4.1' || host === '192.168.1.2' || host === 'nioxplay.local') {
       return `${window.location.origin}/api/v1`;
     }
 
-    // 2. Production online cloud streaming (nioxplay.com / nioxon.cloud)
+    // 3. Production online cloud streaming (nioxplay.com / nioxon.cloud)
     if (
       host === 'nioxplay.com' ||
       host.endsWith('.nioxplay.com') ||
@@ -99,16 +110,8 @@ export const getBaseUrl = () => {
       return 'https://nioxplay.nioxon.cloud/api/v1';
     }
 
-    // 3. Local dev environments (e.g. localhost, *.test)
-    const isLocal =
-      host === 'localhost' ||
-      host === '127.0.0.1' ||
-      host.endsWith('.test') ||
-      host.endsWith('.local') ||
-      host.startsWith('192.168.') ||
-      host.startsWith('10.');
-
-    if (isLocal) {
+    // 4. Local dev environments (e.g. localhost, *.test) only in DEV mode
+    if (import.meta.env.DEV) {
       const envUrl = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL;
       if (envUrl && (envUrl.includes('localhost') || envUrl.includes('.test') || envUrl.includes('127.0.0.1'))) {
         return envUrl.replace(/\/+$/, '');
@@ -120,9 +123,7 @@ export const getBaseUrl = () => {
   const envUrl = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL;
   if (envUrl) return envUrl.replace(/\/+$/, '');
 
-  return import.meta.env.PROD
-    ? 'https://nioxplay.nioxon.cloud/api/v1'
-    : 'https://ott-api.test/api/v1';
+  return 'https://nioxplay.nioxon.cloud/api/v1';
 };
 
 // Helper for media/image/video asset URLs (switches between local NVMe SSD and Cloudflare CDN)

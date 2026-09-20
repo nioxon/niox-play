@@ -8,6 +8,16 @@ export const getNioxApiBase = () => {
   }
 
   if (typeof window !== 'undefined') {
+    const isNative = Boolean(
+      (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) ||
+      window.location.protocol === 'capacitor:' ||
+      window.location.protocol === 'ionic:' ||
+      (window.location.hostname === 'localhost' && !import.meta.env.DEV)
+    )
+    if (isNative) {
+      return 'https://master-api.nioxon.cloud/api/v1'
+    }
+
     const host = window.location.hostname.toLowerCase()
     if (host.includes('nioxplay.com') || host.includes('nioxon.cloud') || host.includes('nioxon.ink')) {
       return 'https://master-api.nioxon.cloud/api/v1'
@@ -17,9 +27,7 @@ export const getNioxApiBase = () => {
   const envUrl = import.meta.env.VITE_NIOX_API_URL
   if (envUrl) return envUrl.replace(/\/+$/, '')
 
-  return import.meta.env.PROD
-    ? 'https://master-api.nioxon.cloud/api/v1'
-    : 'https://nioxapi.test/api/v1'
+  return 'https://master-api.nioxon.cloud/api/v1'
 }
 
 const nioxApiClient = axios.create({

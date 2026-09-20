@@ -1,6 +1,6 @@
 {
   "appId": "com.nioxon.nioxplay",
-  "appName": "NIOX Play",
+  "appName": "NioxPlay",
   "webDir": "dist",
   "bundledWebRuntime": false,
   "server": {
