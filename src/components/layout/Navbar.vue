@@ -1,21 +1,43 @@
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '@/store/useAuth'
 import { connectionState, checkEdgeConnectivity } from '@/store/api'
 import { 
   Home, Film, Tv, Flame, Bus, User, Search, 
-  Wifi, Cloud, Ticket, Coffee, Sparkles, LogOut, LogIn 
+  Wifi, Cloud, Ticket, Utensils, Sparkles, LogOut, LogIn,
+  Menu, X, ExternalLink, Bookmark, Compass, Radio,
+  Layers, ChevronRight, ShieldCheck, HelpCircle, Laptop
 } from 'lucide-vue-next'
 
 const isScrolled = ref(false)
+const isSidebarOpen = ref(false)
 const route = useRoute()
 const router = useRouter()
 const { isAuthenticated, logout, user } = useAuth()
 const isProbing = ref(false)
 
 const handleScroll = () => {
-  isScrolled.value = window.scrollY > 30
+  isScrolled.value = window.scrollY > 25
+}
+
+// Close mobile sidebar whenever route changes
+watch(() => route.fullPath, () => {
+  isSidebarOpen.value = false
+})
+
+const toggleSidebar = () => {
+  isSidebarOpen.value = !isSidebarOpen.value
+  if (isSidebarOpen.value) {
+    document.body.style.overflow = 'hidden'
+  } else {
+    document.body.style.overflow = ''
+  }
+}
+
+const closeSidebar = () => {
+  isSidebarOpen.value = false
+  document.body.style.overflow = ''
 }
 
 const triggerProbe = async () => {
@@ -27,6 +49,7 @@ const triggerProbe = async () => {
 }
 
 const handleAuthAction = () => {
+  closeSidebar()
   if (isAuthenticated.value) {
     logout()
     router.push('/login')
@@ -35,98 +58,450 @@ const handleAuthAction = () => {
   }
 }
 
+const openExternalApp = (url) => {
+  closeSidebar()
+  window.open(url, '_blank', 'noopener,noreferrer')
+}
+
+const openTakeBus = () => {
+  openExternalApp('https://takebus.in')
+}
+
 onMounted(() => {
   window.addEventListener('scroll', handleScroll)
 })
 
 onUnmounted(() => {
   window.removeEventListener('scroll', handleScroll)
+  document.body.style.overflow = ''
 })
 </script>
 
 <template>
-  <!-- Mobile Top Navigation Header -->
-  <header :class="['md:hidden fixed top-0 w-full z-50 transition-all duration-300 px-4 py-2.5 flex items-center justify-between', isScrolled ? 'bg-[#090a0f]/95 backdrop-blur-2xl shadow-xl border-b border-white/10' : 'bg-gradient-to-b from-[#090a0f] via-[#090a0f]/80 to-transparent']">
-    <router-link to="/" class="flex items-center gap-2">
-      <img src="@/assets/logo/logo-icon.png" alt="NIOX Play" class="w-8 h-8 drop-shadow-[0_0_10px_rgba(59,130,246,0.6)]" />
-      <span class="font-black text-white text-base tracking-wider bg-gradient-to-r from-blue-400 to-indigo-400 bg-clip-text text-transparent">NIOX PLAY</span>
-    </router-link>
+  <!-- ========================================================================= -->
+  <!-- 1. MOBILE TOP NAVIGATION HEADER -->
+  <!-- ========================================================================= -->
+  <header 
+    :class="[
+      'md:hidden fixed top-0 left-0 right-0 z-40 transition-all duration-300 px-3.5 py-2.5 flex items-center justify-between',
+      isScrolled 
+        ? 'bg-[#090a0f]/95 backdrop-blur-2xl shadow-[0_4px_30px_rgba(0,0,0,0.8)] border-b border-white/10' 
+        : 'bg-gradient-to-b from-[#090a0f] via-[#090a0f]/80 to-transparent'
+    ]"
+  >
+    <!-- Left: Hamburger Menu + Logo -->
+    <div class="flex items-center gap-2.5">
+      <button 
+        @click="toggleSidebar" 
+        class="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 active:scale-95 transition-all"
+        aria-label="Open Navigation Menu"
+      >
+        <Menu class="w-5 h-5 text-blue-400" />
+      </button>
 
+      <router-link to="/" class="flex items-center gap-2">
+        <img src="@/assets/logo/logo-icon.png" alt="NIOX Play" class="w-7 h-7 drop-shadow-[0_0_10px_rgba(59,130,246,0.6)]" />
+        <span class="font-black text-white text-base tracking-wider bg-gradient-to-r from-blue-400 via-indigo-300 to-white bg-clip-text text-transparent">
+          NIOX PLAY
+        </span>
+      </router-link>
+    </div>
+
+    <!-- Right: TakeBus Pill Button + Status Badge + Search -->
     <div class="flex items-center gap-2">
+      <!-- Direct TakeBus Ticket Booking CTA Button -->
+      <button 
+        @click="openTakeBus"
+        class="hidden xs:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-gradient-to-r from-emerald-600/90 to-teal-600/90 text-white border border-emerald-400/40 shadow-[0_0_12px_rgba(16,185,129,0.35)] active:scale-95 transition-all"
+      >
+        <Bus class="w-3.5 h-3.5 text-emerald-200" />
+        <span class="text-[11px] font-extrabold tracking-wide">TakeBus</span>
+        <ExternalLink class="w-2.5 h-2.5 opacity-80" />
+      </button>
+
       <!-- Connectivity Edge Badge -->
       <button 
         @click="triggerProbe" 
         :class="[
-          'px-2.5 py-1 rounded-full text-[10px] font-extrabold flex items-center gap-1.5 border transition-all',
+          'px-2 py-1 rounded-full text-[10px] font-extrabold flex items-center gap-1 border transition-all',
           connectionState.isLocalBus 
-            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-[0_0_12px_rgba(16,185,129,0.3)] animate-pulse' 
+            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-[0_0_10px_rgba(16,185,129,0.3)] animate-pulse' 
             : 'bg-blue-600/20 text-blue-300 border-blue-500/30'
         ]"
+        title="Click to refresh local edge status"
       >
         <Wifi v-if="connectionState.isLocalBus" class="w-3 h-3 text-emerald-400" />
         <Cloud v-else class="w-3 h-3 text-blue-400" />
-        <span>{{ connectionState.isLocalBus ? 'Bus Wi-Fi (0-Data)' : 'Cloud' }}</span>
+        <span class="hidden sm:inline">{{ connectionState.isLocalBus ? '0-Data Wi-Fi' : 'Cloud' }}</span>
       </button>
 
       <!-- Search Button -->
-      <router-link to="/search" class="p-2 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300">
+      <router-link to="/search" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 active:scale-95 transition-all">
         <Search class="w-4 h-4" />
       </router-link>
-
-      <!-- Sign in / Profile -->
-      <button @click="handleAuthAction" class="p-1 rounded-full border border-white/20 bg-slate-900 overflow-hidden">
-        <img :src="user?.user_image || 'https://i.pravatar.cc/100?img=11'" alt="Profile" class="w-6 h-6 rounded-full" />
-      </button>
     </div>
   </header>
 
-  <!-- Desktop Side Navigation -->
-  <aside class="hidden md:flex flex-col fixed left-0 top-0 h-screen w-[80px] hover:w-[260px] bg-gradient-to-r from-[#090a0f] via-[#090a0f]/95 to-transparent hover:bg-[#0f1014] hover:backdrop-blur-2xl z-50 transition-all duration-500 group py-8 overflow-hidden hover:shadow-[10px_0_30px_-10px_rgba(0,0,0,0.5)] border-r border-white/5">
+  <!-- ========================================================================= -->
+  <!-- 2. MOBILE SLIDE-OUT SIDEBAR DRAWER (ECOSYSTEM SUPER-APP HUB) -->
+  <!-- ========================================================================= -->
+  <!-- Backdrop Overlay -->
+  <div 
+    v-if="isSidebarOpen"
+    @click="closeSidebar"
+    class="md:hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 transition-opacity duration-300 animate-fade-in"
+  ></div>
+
+  <!-- Slide-in Drawer Container -->
+  <div 
+    :class="[
+      'md:hidden fixed top-0 left-0 bottom-0 w-[84%] max-w-[340px] bg-[#0c0e14] border-r border-white/10 shadow-[10px_0_50px_rgba(0,0,0,0.9)] z-50 transform transition-transform duration-300 ease-out flex flex-col',
+      isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
+    ]"
+  >
+    <!-- Drawer Header -->
+    <div class="p-4 border-b border-white/10 flex items-center justify-between bg-slate-950/60 backdrop-blur-md">
+      <div class="flex items-center gap-2.5">
+        <img src="@/assets/logo/logo-icon.png" alt="NIOX" class="w-8 h-8 drop-shadow-[0_0_12px_rgba(59,130,246,0.6)]" />
+        <div>
+          <h2 class="font-black text-white text-base tracking-wider leading-tight bg-gradient-to-r from-blue-400 to-indigo-300 bg-clip-text text-transparent">
+            NIOX ECOSYSTEM
+          </h2>
+          <p class="text-[10px] text-gray-400 font-medium">Smart Travel & Entertainment</p>
+        </div>
+      </div>
+      <button 
+        @click="closeSidebar" 
+        class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white border border-white/5 active:scale-95 transition-all"
+        aria-label="Close Sidebar"
+      >
+        <X class="w-5 h-5" />
+      </button>
+    </div>
+
+    <!-- Drawer Scrollable Content -->
+    <div class="flex-1 overflow-y-auto px-4 py-4 space-y-5 custom-scrollbar">
+      
+      <!-- User Account Summary Card -->
+      <div class="p-3.5 rounded-2xl bg-gradient-to-br from-white/[0.07] to-white/[0.02] border border-white/10 shadow-lg">
+        <div v-if="isAuthenticated" class="flex items-center gap-3">
+          <img :src="user?.user_image || 'https://i.pravatar.cc/100?img=11'" alt="User" class="w-11 h-11 rounded-full border-2 border-blue-500/50 object-cover shadow-md" />
+          <div class="flex-1 min-w-0">
+            <h3 class="text-sm font-bold text-white truncate">{{ user?.name || 'Valued Passenger' }}</h3>
+            <p class="text-[11px] text-gray-400 truncate">{{ user?.phone ? `+91 ${user.phone}` : (user?.email || 'NIOX Member') }}</p>
+          </div>
+          <router-link to="/myspace" @click="closeSidebar" class="p-2 rounded-xl bg-blue-600/20 text-blue-400 border border-blue-500/30 hover:bg-blue-600 hover:text-white transition-all">
+            <ChevronRight class="w-4 h-4" />
+          </router-link>
+        </div>
+
+        <div v-else class="flex flex-col gap-2.5 text-center">
+          <div class="flex items-center gap-2 justify-center text-blue-400 text-xs font-bold">
+            <Sparkles class="w-4 h-4 animate-spin-slow" />
+            <span>Sign in for Personalized OTT & Travel</span>
+          </div>
+          <button 
+            @click="handleAuthAction" 
+            class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-extrabold text-xs tracking-wider shadow-[0_0_20px_rgba(59,130,246,0.4)] flex items-center justify-center gap-2 active:scale-98 transition-all"
+          >
+            <LogIn class="w-4 h-4" />
+            <span>Login with WhatsApp OTP</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ========================================================================= -->
+      <!-- 🌟 FEATURED SUPER APP: TAKEBUS TICKET BOOKING (MAIN HIGHLIGHT) -->
+      <!-- ========================================================================= -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between px-1">
+          <span class="text-[10px] font-black uppercase tracking-widest text-emerald-400">Featured Super App</span>
+          <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Official Portal</span>
+        </div>
+
+        <!-- TakeBus Ticket Booking Card -->
+        <button 
+          @click="openTakeBus"
+          class="w-full text-left p-3.5 rounded-2xl bg-gradient-to-br from-emerald-950/70 via-slate-900/90 to-teal-950/60 border border-emerald-500/35 shadow-[0_0_25px_rgba(16,185,129,0.15)] group relative overflow-hidden active:scale-[0.98] transition-all"
+        >
+          <!-- Background Glow Effect -->
+          <div class="absolute -right-8 -bottom-8 w-24 h-24 bg-emerald-500/15 rounded-full blur-2xl pointer-events-none"></div>
+
+          <div class="flex items-start gap-3 relative z-10">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-[0_0_15px_rgba(16,185,129,0.4)] flex-shrink-0 group-hover:scale-110 transition-transform">
+              <Bus class="w-5 h-5" />
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-sm font-extrabold text-white">TakeBus Ticket Booking</span>
+                <ExternalLink class="w-3.5 h-3.5 text-emerald-400" />
+              </div>
+              <p class="text-[11px] text-gray-300 line-clamp-2 mt-0.5 leading-snug">
+                Book Luxury AC Sleeper & Seater Bus Tickets across 50,000+ routes in India with zero booking fees.
+              </p>
+              <div class="mt-2.5 flex items-center gap-2">
+                <span class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-300 bg-emerald-500/20 px-2 py-0.5 rounded-full border border-emerald-500/30">
+                  <Ticket class="w-3 h-3" /> https://takebus.in
+                </span>
+                <span class="text-[10px] font-bold text-white bg-emerald-600 px-2.5 py-0.5 rounded-full shadow-sm ml-auto group-hover:bg-emerald-500">
+                  Book Now ↗
+                </span>
+              </div>
+            </div>
+          </div>
+        </button>
+      </div>
+
+      <!-- ========================================================================= -->
+      <!-- 🌐 NIOX ECOSYSTEM APPS & SERVICES -->
+      <!-- ========================================================================= -->
+      <div class="space-y-2">
+        <span class="text-[10px] font-black uppercase tracking-widest text-gray-400 px-1">NIOX Ecosystem Apps</span>
+        
+        <div class="grid grid-cols-2 gap-2">
+          <!-- 1. TakeBus Main -->
+          <button 
+            @click="openTakeBus"
+            class="p-2.5 rounded-xl bg-white/[0.04] hover:bg-emerald-600/15 border border-white/10 hover:border-emerald-500/30 flex flex-col items-start gap-1.5 transition-all text-left group"
+          >
+            <div class="p-1.5 rounded-lg bg-emerald-500/20 text-emerald-400 group-hover:scale-110 transition-transform">
+              <Bus class="w-4 h-4" />
+            </div>
+            <span class="text-xs font-bold text-white group-hover:text-emerald-300">TakeBus.in</span>
+            <span class="text-[10px] text-gray-400 leading-tight">Intercity Bus Booking</span>
+          </button>
+
+          <!-- 2. Highway Food Halts -->
+          <router-link 
+            to="/travel/halts" 
+            @click="closeSidebar"
+            class="p-2.5 rounded-xl bg-white/[0.04] hover:bg-amber-600/15 border border-white/10 hover:border-amber-500/30 flex flex-col items-start gap-1.5 transition-all group"
+          >
+            <div class="p-1.5 rounded-lg bg-amber-500/20 text-amber-400 group-hover:scale-110 transition-transform">
+              <Utensils class="w-4 h-4" />
+            </div>
+            <span class="text-xs font-bold text-white group-hover:text-amber-300">Food & Halts</span>
+            <span class="text-[10px] text-gray-400 leading-tight">Highway Restaurants</span>
+          </router-link>
+
+          <!-- 3. My Bus Tickets -->
+          <router-link 
+            to="/travel/tickets" 
+            @click="closeSidebar"
+            class="p-2.5 rounded-xl bg-white/[0.04] hover:bg-teal-600/15 border border-white/10 hover:border-teal-500/30 flex flex-col items-start gap-1.5 transition-all group"
+          >
+            <div class="p-1.5 rounded-lg bg-teal-500/20 text-teal-400 group-hover:scale-110 transition-transform">
+              <Ticket class="w-4 h-4" />
+            </div>
+            <span class="text-xs font-bold text-white group-hover:text-teal-300">My Tickets</span>
+            <span class="text-[10px] text-gray-400 leading-tight">Live Status & PNR</span>
+          </router-link>
+
+          <!-- 4. Niox Ads Portal -->
+          <button 
+            @click="openExternalApp('https://ads.nioxon.cloud')"
+            class="p-2.5 rounded-xl bg-white/[0.04] hover:bg-purple-600/15 border border-white/10 hover:border-purple-500/30 flex flex-col items-start gap-1.5 transition-all text-left group"
+          >
+            <div class="p-1.5 rounded-lg bg-purple-500/20 text-purple-400 group-hover:scale-110 transition-transform">
+              <Radio class="w-4 h-4" />
+            </div>
+            <span class="text-xs font-bold text-white group-hover:text-purple-300">NIOX Ads</span>
+            <span class="text-[10px] text-gray-400 leading-tight">Advertiser Console</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ========================================================================= -->
+      <!-- 🎬 OTT ENTERTAINMENT MENU -->
+      <!-- ========================================================================= -->
+      <div class="space-y-1">
+        <span class="text-[10px] font-black uppercase tracking-widest text-gray-400 px-1">OTT Entertainment</span>
+        
+        <!-- Home -->
+        <router-link 
+          to="/" 
+          @click="closeSidebar"
+          class="flex items-center justify-between p-2.5 rounded-xl transition-all"
+          :class="route.path === '/' ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30 font-bold' : 'text-gray-300 hover:bg-white/5'"
+        >
+          <div class="flex items-center gap-3">
+            <Home class="w-4 h-4" />
+            <span class="text-xs">Home</span>
+          </div>
+        </router-link>
+
+        <!-- Movies -->
+        <router-link 
+          to="/movies" 
+          @click="closeSidebar"
+          class="flex items-center justify-between p-2.5 rounded-xl transition-all"
+          :class="route.path.startsWith('/movies') || route.path.startsWith('/watch-movie') ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30 font-bold' : 'text-gray-300 hover:bg-white/5'"
+        >
+          <div class="flex items-center gap-3">
+            <Film class="w-4 h-4" />
+            <span class="text-xs">Movies</span>
+          </div>
+          <span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300">HD / 4K</span>
+        </router-link>
+
+        <!-- Web Series -->
+        <router-link 
+          to="/series" 
+          @click="closeSidebar"
+          class="flex items-center justify-between p-2.5 rounded-xl transition-all"
+          :class="route.path.startsWith('/series') || route.path.startsWith('/shows') ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30 font-bold' : 'text-gray-300 hover:bg-white/5'"
+        >
+          <div class="flex items-center gap-3">
+            <Tv class="w-4 h-4" />
+            <span class="text-xs">Web Series</span>
+          </div>
+        </router-link>
+
+        <!-- Masala Shorts -->
+        <router-link 
+          to="/masala" 
+          @click="closeSidebar"
+          class="flex items-center justify-between p-2.5 rounded-xl transition-all"
+          :class="route.path.startsWith('/masala') ? 'bg-orange-600/20 text-orange-400 border border-orange-500/30 font-bold' : 'text-orange-400/90 hover:bg-orange-600/10'"
+        >
+          <div class="flex items-center gap-3">
+            <Flame class="w-4 h-4 text-orange-500" />
+            <span class="text-xs font-bold text-orange-400">Masala Shorts</span>
+          </div>
+          <span class="text-[10px] px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-300 font-black animate-pulse">HOT 🔥</span>
+        </router-link>
+
+        <!-- My Watchlist -->
+        <router-link 
+          to="/watchlist" 
+          @click="closeSidebar"
+          class="flex items-center justify-between p-2.5 rounded-xl transition-all"
+          :class="route.path === '/watchlist' ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30 font-bold' : 'text-gray-300 hover:bg-white/5'"
+        >
+          <div class="flex items-center gap-3">
+            <Bookmark class="w-4 h-4" />
+            <span class="text-xs">My Watchlist</span>
+          </div>
+        </router-link>
+
+        <!-- My Space / Profile -->
+        <router-link 
+          to="/myspace" 
+          @click="closeSidebar"
+          class="flex items-center justify-between p-2.5 rounded-xl transition-all"
+          :class="route.path === '/myspace' ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30 font-bold' : 'text-gray-300 hover:bg-white/5'"
+        >
+          <div class="flex items-center gap-3">
+            <User class="w-4 h-4" />
+            <span class="text-xs">My Space & Settings</span>
+          </div>
+        </router-link>
+      </div>
+
+      <!-- ========================================================================= -->
+      <!-- ⚡ HARDWARE EDGE SYNC STATUS -->
+      <!-- ========================================================================= -->
+      <div class="p-3 rounded-xl bg-slate-950/80 border border-white/5 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Zero-Data Edge Mode</span>
+          <button 
+            @click="triggerProbe" 
+            class="text-[10px] font-extrabold text-blue-400 hover:underline flex items-center gap-1"
+          >
+            <span>Scan Wi-Fi</span>
+            <Wifi class="w-3 h-3" :class="isProbing ? 'animate-spin' : ''" />
+          </button>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="w-2 h-2 rounded-full" :class="connectionState.isLocalBus ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,1)]' : 'bg-blue-400'"></div>
+          <span class="text-xs font-semibold text-gray-200">{{ connectionState.badge }}</span>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Drawer Footer / Sign Out -->
+    <div class="p-4 border-t border-white/10 bg-slate-950/80">
+      <button 
+        v-if="isAuthenticated"
+        @click="handleAuthAction"
+        class="w-full py-2 px-3 rounded-xl bg-red-600/15 hover:bg-red-600/25 border border-red-500/30 text-red-400 font-bold text-xs flex items-center justify-center gap-2 transition-all active:scale-98"
+      >
+        <LogOut class="w-4 h-4" />
+        <span>Sign Out Account</span>
+      </button>
+
+      <div class="text-center mt-2">
+        <p class="text-[10px] text-gray-500 font-medium">NIOX Ecosystem Platform v2.4 • Made with ❤️</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- 3. DESKTOP SIDE NAVIGATION BAR -->
+  <!-- ========================================================================= -->
+  <aside class="hidden md:flex flex-col fixed left-0 top-0 h-screen w-[80px] hover:w-[270px] bg-gradient-to-r from-[#090a0f] via-[#090a0f]/95 to-transparent hover:bg-[#0c0e14] hover:backdrop-blur-2xl z-50 transition-all duration-500 group py-7 overflow-hidden hover:shadow-[15px_0_40px_rgba(0,0,0,0.8)] border-r border-white/5">
     <!-- Logo -->
-    <router-link to="/" class="mb-8 px-6 flex items-center w-full transition-all">
-      <img src="@/assets/logo/logo-icon.png" class="w-8 h-8 flex-shrink-0 drop-shadow-[0_0_10px_rgba(59,130,246,0.5)]" />
-      <span class="opacity-0 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap ml-4 font-black tracking-wider text-white text-lg">NIOX PLAY</span>
+    <router-link to="/" class="mb-6 px-6 flex items-center w-full transition-all">
+      <img src="@/assets/logo/logo-icon.png" class="w-8 h-8 flex-shrink-0 drop-shadow-[0_0_12px_rgba(59,130,246,0.6)]" />
+      <span class="opacity-0 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap ml-4 font-black tracking-wider text-white text-lg bg-gradient-to-r from-blue-400 to-indigo-300 bg-clip-text text-transparent">
+        NIOX PLAY
+      </span>
     </router-link>
 
     <!-- Nav Links -->
-    <nav class="flex flex-col space-y-1.5 w-full px-3 flex-grow">
-      <!-- Home -->
+    <nav class="flex flex-col space-y-1.5 w-full px-3 flex-grow overflow-y-auto custom-scrollbar">
+      <!-- 1. Home -->
       <router-link to="/" class="flex items-center w-full p-3 rounded-xl transition-all duration-300 relative group/link" :class="route.path === '/' ? 'text-white bg-blue-600/20 border border-blue-500/30' : 'text-gray-400 hover:text-white hover:bg-white/5'">
         <div class="w-8 flex justify-center items-center flex-shrink-0"><Home class="w-5 h-5" /></div>
         <span class="font-bold text-[14px] opacity-0 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap ml-3">Home</span>
       </router-link>
 
-      <!-- Movies -->
+      <!-- 2. Movies -->
       <router-link to="/movies" class="flex items-center w-full p-3 rounded-xl transition-all duration-300 relative group/link" :class="route.path.startsWith('/movies') || route.path.startsWith('/watch-movie') ? 'text-white bg-blue-600/20 border border-blue-500/30' : 'text-gray-400 hover:text-white hover:bg-white/5'">
         <div class="w-8 flex justify-center items-center flex-shrink-0"><Film class="w-5 h-5" /></div>
         <span class="font-bold text-[14px] opacity-0 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap ml-3">Movies</span>
       </router-link>
 
-      <!-- Series -->
+      <!-- 3. Web Series -->
       <router-link to="/series" class="flex items-center w-full p-3 rounded-xl transition-all duration-300 relative group/link" :class="route.path.startsWith('/series') || route.path.startsWith('/shows') ? 'text-white bg-blue-600/20 border border-blue-500/30' : 'text-gray-400 hover:text-white hover:bg-white/5'">
         <div class="w-8 flex justify-center items-center flex-shrink-0"><Tv class="w-5 h-5" /></div>
         <span class="font-bold text-[14px] opacity-0 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap ml-3">Web Series</span>
       </router-link>
 
-      <!-- Masala Shorts -->
+      <!-- 4. Masala Shorts -->
       <router-link to="/masala" class="flex items-center w-full p-3 rounded-xl transition-all duration-300 relative group/link" :class="route.path.startsWith('/masala') ? 'text-orange-400 bg-orange-600/20 border border-orange-500/30 shadow-[0_0_15px_rgba(249,115,22,0.3)]' : 'text-orange-400/80 hover:text-orange-400 hover:bg-white/5'">
         <div class="w-8 flex justify-center items-center flex-shrink-0"><Flame class="w-5 h-5 text-orange-400" /></div>
-        <span class="font-bold text-[14px] opacity-0 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap ml-3 text-orange-400">Masala Shorts</span>
+        <span class="font-bold text-[14px] opacity-0 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap ml-3 text-orange-400">Masala Shorts 🔥</span>
       </router-link>
 
-      <!-- TakeBus Travel -->
-      <router-link to="/travel" class="flex items-center w-full p-3 rounded-xl transition-all duration-300 relative group/link" :class="route.path.startsWith('/travel') ? 'text-emerald-400 bg-emerald-600/20 border border-emerald-500/30' : 'text-emerald-400/80 hover:text-emerald-300 hover:bg-white/5'">
-        <div class="w-8 flex justify-center items-center flex-shrink-0"><Bus class="w-5 h-5 text-emerald-400" /></div>
-        <span class="font-bold text-[14px] opacity-0 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap ml-3 text-emerald-300">TakeBus Travel</span>
+      <!-- 5. 🚌 TAKEBUS TICKET BOOKING (SUPER-APP) -->
+      <button 
+        @click="openTakeBus"
+        class="flex items-center w-full p-3 rounded-xl transition-all duration-300 relative group/link text-emerald-400 hover:text-emerald-200 bg-emerald-950/30 hover:bg-emerald-600/20 border border-emerald-500/25 text-left"
+      >
+        <div class="w-8 flex justify-center items-center flex-shrink-0">
+          <Bus class="w-5 h-5 text-emerald-400" />
+        </div>
+        <div class="opacity-0 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap ml-3 flex items-center justify-between flex-1">
+          <span class="font-extrabold text-[14px] text-emerald-300">TakeBus.in</span>
+          <ExternalLink class="w-3.5 h-3.5 text-emerald-400 mr-2" />
+        </div>
+      </button>
+
+      <!-- 6. Food Halts -->
+      <router-link to="/travel/halts" class="flex items-center w-full p-3 rounded-xl transition-all duration-300 relative group/link" :class="route.path.startsWith('/travel/halts') ? 'text-amber-400 bg-amber-600/20 border border-amber-500/30' : 'text-amber-400/80 hover:text-amber-300 hover:bg-white/5'">
+        <div class="w-8 flex justify-center items-center flex-shrink-0"><Utensils class="w-5 h-5 text-amber-400" /></div>
+        <span class="font-bold text-[14px] opacity-0 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap ml-3 text-amber-300">Food Halts</span>
       </router-link>
 
-      <!-- Search -->
+      <!-- 7. Search -->
       <router-link to="/search" class="flex items-center w-full p-3 rounded-xl transition-all duration-300 relative group/link" :class="route.path === '/search' ? 'text-white bg-blue-600/20 border border-blue-500/30' : 'text-gray-400 hover:text-white hover:bg-white/5'">
         <div class="w-8 flex justify-center items-center flex-shrink-0"><Search class="w-5 h-5" /></div>
         <span class="font-bold text-[14px] opacity-0 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap ml-3">Search</span>
       </router-link>
 
-      <!-- MySpace -->
+      <!-- 8. MySpace -->
       <router-link to="/myspace" class="flex items-center w-full p-3 rounded-xl transition-all duration-300 relative group/link" :class="route.path === '/myspace' ? 'text-white bg-blue-600/20 border border-blue-500/30' : 'text-gray-400 hover:text-white hover:bg-white/5'">
         <div class="w-8 flex justify-center items-center flex-shrink-0"><User class="w-5 h-5" /></div>
         <span class="font-bold text-[14px] opacity-0 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap ml-3">My Space</span>
@@ -134,10 +509,10 @@ onUnmounted(() => {
     </nav>
 
     <!-- Profile Avatar / Sign Out -->
-    <div class="mt-auto px-3 w-full pb-4">
+    <div class="mt-auto px-3 w-full pb-2">
       <button @click="handleAuthAction" class="flex items-center w-full p-3 rounded-xl transition-all duration-300 relative group/link text-gray-400 hover:text-white hover:bg-white/5">
         <div class="w-8 flex justify-center items-center flex-shrink-0">
-          <img :src="user?.user_image || 'https://i.pravatar.cc/100?img=11'" alt="Profile" class="w-7 h-7 rounded-full border border-gray-600 group-hover/link:border-white" />
+          <img :src="user?.user_image || 'https://i.pravatar.cc/100?img=11'" alt="Profile" class="w-7 h-7 rounded-full border border-gray-600 group-hover/link:border-white object-cover" />
         </div>
         <span class="font-bold text-[14px] opacity-0 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap ml-3">
           {{ isAuthenticated ? 'Sign Out' : 'Sign In' }}
@@ -146,8 +521,10 @@ onUnmounted(() => {
     </div>
   </aside>
 
-  <!-- Mobile Floating Glassmorphism Bottom Dock (5 Tabs) -->
-  <nav class="md:hidden fixed bottom-3 left-3 right-3 bg-slate-950/85 backdrop-blur-2xl border border-white/10 rounded-3xl z-50 flex justify-between items-center h-16 px-3 shadow-[0_10px_35px_rgba(0,0,0,0.8)] pb-[env(safe-area-inset-bottom)]">
+  <!-- ========================================================================= -->
+  <!-- 4. MOBILE FLOATING GLASSMORPHISM BOTTOM DOCK (5 TABS) -->
+  <!-- ========================================================================= -->
+  <nav class="md:hidden fixed bottom-3 left-3 right-3 bg-slate-950/90 backdrop-blur-2xl border border-white/10 rounded-3xl z-40 flex justify-between items-center h-16 px-2.5 shadow-[0_10px_40px_rgba(0,0,0,0.85)] pb-[env(safe-area-inset-bottom)]">
     <!-- 1. Home -->
     <router-link to="/" class="flex flex-col items-center justify-center flex-1 h-full transition-colors relative group" :class="route.path === '/' ? 'text-blue-400' : 'text-gray-400 hover:text-gray-200'">
       <div class="absolute -top-1 w-6 h-1 bg-blue-500 rounded-b-full shadow-[0_0_10px_rgba(59,130,246,1)] transition-all duration-300" :class="route.path === '/' ? 'opacity-100 scale-100' : 'opacity-0 scale-0'"></div>
@@ -155,14 +532,14 @@ onUnmounted(() => {
       <span class="text-[9px] font-extrabold tracking-wider uppercase mt-1">Home</span>
     </router-link>
 
-    <!-- 2. Movies & Shows -->
+    <!-- 2. Movies & OTT -->
     <router-link to="/movies" class="flex flex-col items-center justify-center flex-1 h-full transition-colors relative group" :class="route.path.startsWith('/movies') || route.path.startsWith('/series') || route.path.startsWith('/watch') ? 'text-blue-400' : 'text-gray-400 hover:text-gray-200'">
       <div class="absolute -top-1 w-6 h-1 bg-blue-500 rounded-b-full shadow-[0_0_10px_rgba(59,130,246,1)] transition-all duration-300" :class="route.path.startsWith('/movies') || route.path.startsWith('/series') ? 'opacity-100 scale-100' : 'opacity-0 scale-0'"></div>
       <Film class="w-5 h-5 transition-transform group-hover:scale-110" />
       <span class="text-[9px] font-extrabold tracking-wider uppercase mt-1">OTT</span>
     </router-link>
 
-    <!-- 3. Masala Shorts (Center Elevated Neon Button) -->
+    <!-- 3. Masala Shorts (Center Elevated Neon Glow Button) -->
     <div class="relative -top-4 flex justify-center items-center flex-1">
       <router-link to="/masala" class="relative group flex flex-col items-center justify-center outline-none">
         <div class="absolute inset-0 bg-gradient-to-r from-orange-600 to-red-600 rounded-full blur-md opacity-70 transition-opacity animate-pulse" :class="route.path.startsWith('/masala') ? 'opacity-100 scale-110' : 'opacity-70 group-hover:opacity-100'"></div>
@@ -172,18 +549,50 @@ onUnmounted(() => {
       </router-link>
     </div>
 
-    <!-- 4. TakeBus Travel & GPS -->
-    <router-link to="/travel" class="flex flex-col items-center justify-center flex-1 h-full transition-colors relative group" :class="route.path.startsWith('/travel') ? 'text-emerald-400' : 'text-gray-400 hover:text-gray-200'">
-      <div class="absolute -top-1 w-6 h-1 bg-emerald-500 rounded-b-full shadow-[0_0_10px_rgba(16,185,129,1)] transition-all duration-300" :class="route.path.startsWith('/travel') ? 'opacity-100 scale-100' : 'opacity-0 scale-0'"></div>
-      <Bus class="w-5 h-5 transition-transform group-hover:scale-110" />
-      <span class="text-[9px] font-extrabold tracking-wider uppercase mt-1 text-emerald-400">Travel</span>
-    </router-link>
+    <!-- 4. TAKEBUS (Ticket Booking -> https://takebus.in) -->
+    <button 
+      @click="openTakeBus"
+      class="flex flex-col items-center justify-center flex-1 h-full transition-colors relative group text-emerald-400 hover:text-emerald-300"
+    >
+      <div class="relative">
+        <Bus class="w-5 h-5 transition-transform group-hover:scale-110" />
+        <span class="absolute -top-1 -right-2 text-[8px] font-black text-emerald-300 leading-none">↗</span>
+      </div>
+      <span class="text-[9px] font-extrabold tracking-wider uppercase mt-1 text-emerald-400">TakeBus</span>
+    </button>
 
-    <!-- 5. MySpace -->
-    <router-link to="/myspace" class="flex flex-col items-center justify-center flex-1 h-full transition-colors relative group" :class="route.path === '/myspace' ? 'text-blue-400' : 'text-gray-400 hover:text-gray-200'">
-      <div class="absolute -top-1 w-6 h-1 bg-blue-500 rounded-b-full shadow-[0_0_10px_rgba(59,130,246,1)] transition-all duration-300" :class="route.path === '/myspace' ? 'opacity-100 scale-100' : 'opacity-0 scale-0'"></div>
-      <User class="w-5 h-5 transition-transform group-hover:scale-110" />
-      <span class="text-[9px] font-extrabold tracking-wider uppercase mt-1">MySpace</span>
-    </router-link>
+    <!-- 5. Ecosystem Super Apps Menu (Sidebar Trigger) -->
+    <button 
+      @click="toggleSidebar"
+      class="flex flex-col items-center justify-center flex-1 h-full transition-colors relative group text-gray-400 hover:text-blue-400"
+      :class="isSidebarOpen ? 'text-blue-400' : ''"
+    >
+      <Layers class="w-5 h-5 transition-transform group-hover:scale-110" />
+      <span class="text-[9px] font-extrabold tracking-wider uppercase mt-1">Apps</span>
+    </button>
   </nav>
 </template>
+
+<style scoped>
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.02);
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+@keyframes spinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.animate-spin-slow {
+  animation: spinSlow 8s linear infinite;
+}
+</style>
