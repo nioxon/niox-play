@@ -48,12 +48,51 @@ export default {
       throw err;
     }
   },
-  login(phone, otp) {
+  async login(phone, otp) {
     const cleanPhone = String(phone).replace(/[^0-9]/g, '').slice(-10);
+    
+    // 1. Primary OTT API /login
+    try {
+      const ottRes = await postNioxData('/login', { phone: cleanPhone, otp: String(otp) });
+      const item = Array.isArray(ottRes?.Niox_Play_App) ? ottRes.Niox_Play_App[0] : (ottRes?.Niox_Play_App || ottRes);
+      if (item && item.success === '1') {
+        return ottRes;
+      }
+    } catch (err) {
+      console.warn('OTT API /login failed, attempting master API verify-otp:', err);
+    }
+
+    // 2. Direct Fallback to Master API WhatsApp Auth
+    try {
+      const res = await axios.post('https://master-api.nioxon.cloud/api/v1/auth/whatsapp/verify-otp', {
+        mobile: cleanPhone,
+        otp: String(otp),
+        action: 'login'
+      });
+      if (res.data && res.data.success) {
+        return {
+          Niox_Play_App: [{
+            success: '1',
+            msg: 'Login successfully...',
+            token: res.data.token,
+            user_id: res.data.user?.id || 1,
+            name: res.data.user?.name || `Passenger_${cleanPhone.slice(-4)}`,
+            email: res.data.user?.email || `${cleanPhone}@nioxplay.com`,
+            phone: cleanPhone,
+            ...res.data
+          }]
+        };
+      }
+    } catch (err) {
+      console.warn('Master API verify-otp failed:', err);
+    }
+
+    // Default return or re-throw
     return postNioxData('/login', { phone: cleanPhone, otp: String(otp) });
   },
-  signup(name, phone, email) {
-    return postNioxData('/signup', { name, phone, email });
+  async signup(name, phone, email) {
+    const cleanPhone = String(phone).replace(/[^0-9]/g, '').slice(-10);
+    return postNioxData('/signup', { name, phone: cleanPhone, email });
   },
   logout(userId, sessionName) {
     return postNioxData('/logout', { user_id: String(userId), user_session_name: String(sessionName) });
