@@ -1,11 +1,13 @@
 import { ref, nextTick } from 'vue'
-import { postNioxData } from '@/store/api'
+import { postNioxData } from './api'
+import { useWallet } from './useWallet'
 
 export function useAdsEngine(adType, options = {}) {
   const isAdPlaying = ref(false)
   const adSkipCountdown = ref(10)
   const adVideoRef = ref(null)
   const currentAd = ref(null)
+  const { recordAdWatchReward } = useWallet()
   
   // Mid-roll intervals (seconds) based on content type (180s / 3m for premium movie/show ad rotation)
   const interval = adType === 'masala' ? 60 : 180
@@ -36,13 +38,13 @@ export function useAdsEngine(adType, options = {}) {
     
     try {
       // Fetch the next ad campaign utilizing the Niox API format
-      // Fail fast: Abort if the backend takes longer than 3 seconds
+      const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('TIMEOUT')), 2500))
       const fetchAdPromise = postNioxData('/ads', { ad_type: adType })
-      const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('TIMEOUT')), 3000))
       
+      // Enforce a hard 2.5s maximum fetch limit to prevent blocking the stream
       const response = await Promise.race([fetchAdPromise, timeoutPromise])
+      const data = response?.Niox_Play_App || response?.data || response
       
-      const data = response?.Niox_Play_App || response?.data || response || {}
       const ad = Array.isArray(data) ? data[0] : (data.ad || data)
       
       if (!ad || (!ad.video_url && !ad.url)) throw new Error("No ad inventory available.")
@@ -85,14 +87,27 @@ export function useAdsEngine(adType, options = {}) {
     }
   }
 
-  const skipAd = () => {
+  const finishAd = (wasWatchedFully = true) => {
     isAdPlaying.value = false
     if (adVideoRef.value) {
       adVideoRef.value.pause()
       adVideoRef.value.currentTime = 0
     }
     clearInterval(adTimer)
+
+    // Credit NioxCoin profit sharing reward to passenger wallet
+    try {
+      const rewardCoins = wasWatchedFully ? 10 : 5
+      recordAdWatchReward(rewardCoins, currentAd.value?.title || 'Sponsored Cinema Ad')
+    } catch (e) {
+      console.warn('Could not credit ad profit sharing reward:', e)
+    }
+
     if (options.onAdEnd) options.onAdEnd()
+  }
+
+  const skipAd = () => {
+    finishAd(false)
   }
 
   const checkMidRoll = (currentTime) => {

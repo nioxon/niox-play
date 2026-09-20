@@ -3,17 +3,21 @@ import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import AuthService from '@/services/auth.service'
 import { useAuth } from '@/store/useAuth'
+import { useWallet } from '@/store/useWallet'
+import axios from 'axios'
 import { 
   Play, Film, Tv, Flame, Sparkles, ShieldCheck, 
   MessageSquare, Wifi, CheckCircle2, ArrowRight, 
-  RefreshCw, Lock, ChevronRight, AlertCircle, Eye
+  RefreshCw, Lock, ChevronRight, AlertCircle, Eye,
+  User, Heart, Sparkle
 } from 'lucide-vue-next'
 
 const router = useRouter()
 const route = useRoute()
 const { setUser } = useAuth()
+const { fetchWallet } = useWallet()
 
-const step = ref(1) // 1: Mobile Input, 2: OTP Verification
+const step = ref(1) // 1: Mobile Input, 2: OTP Verification, 3: First-time Profile Setup
 const phone = ref('')
 const otpDigits = ref(['', '', '', ''])
 const otpInputs = ref([])
@@ -22,6 +26,12 @@ const errorMessage = ref('')
 const successMessage = ref('')
 const resendCountdown = ref(0)
 let timerInterval = null
+
+// Step 3 Profile fields
+const userName = ref('')
+const userGender = ref('male') // 'male' | 'female' | 'other'
+const watchingProfile = ref('Personal') // 'Personal' | 'Family' | 'Kids'
+const authenticatedUserData = ref(null)
 
 const otpValue = computed(() => otpDigits.value.join(''))
 
@@ -136,16 +146,83 @@ const handleLogin = async () => {
       return
     }
 
-    setUser({ 
-      user_id: userData.user_id || userData.id || 1, 
-      ...userData 
-    })
+    authenticatedUserData.value = {
+      user_id: userData.user_id || userData.id || 1,
+      ...userData
+    }
+
+    // Check if user is first-time / new user or has placeholder name
+    const isNew = Boolean(userData.is_new_user) || 
+      !userData.name || 
+      userData.name.startsWith('Passenger_') || 
+      userData.name.startsWith('User_')
+
+    if (isNew) {
+      userName.value = (userData.name && !userData.name.startsWith('User_') && !userData.name.startsWith('Passenger_')) ? userData.name : ''
+      step.value = 3
+      return
+    }
+
+    // Complete login and redirect
+    setUser(authenticatedUserData.value)
+    await fetchWallet()
 
     const redirectPath = route.query.redirect || '/'
     router.push(redirectPath)
   } catch (error) {
     console.error('Login failed:', error)
     errorMessage.value = error?.response?.data?.message || error?.response?.data?.Niox_Play_App?.[0]?.msg || 'Authentication failed. Please verify your OTP.'
+  } finally {
+    loading.value = false
+  }
+}
+
+const handleProfileComplete = async () => {
+  if (!userName.value.trim()) {
+    errorMessage.value = 'Please enter your name to personalize your cinema experience.'
+    return
+  }
+
+  loading.value = true
+  errorMessage.value = ''
+
+  try {
+    const user = authenticatedUserData.value || {}
+    const token = user.token
+
+    // Update profile on master cloud API
+    if (token) {
+      try {
+        await axios.post('https://master-api.nioxon.cloud/api/v1/passenger/auth/update-profile', {
+          name: userName.value.trim(),
+          gender: userGender.value,
+          watching_profile: watchingProfile.value,
+        }, {
+          headers: { Authorization: `Bearer ${token}` }
+        })
+      } catch (err) {
+        console.warn('Master profile update warning:', err)
+      }
+    }
+
+    // Update local user auth state
+    const updatedUser = {
+      ...user,
+      name: userName.value.trim(),
+      gender: userGender.value,
+      watching_profile: watchingProfile.value,
+    }
+
+    setUser(updatedUser)
+    await fetchWallet()
+
+    const redirectPath = route.query.redirect || '/'
+    router.push(redirectPath)
+  } catch (err) {
+    console.error('Failed to complete profile:', err)
+    errorMessage.value = 'Could not save profile details. Proceeding to app...'
+    setUser(authenticatedUserData.value)
+    router.push('/')
   } finally {
     loading.value = false
   }
@@ -213,14 +290,12 @@ onUnmounted(() => {
         </div>
       </router-link>
 
-      <!-- Guest Explore Button -->
-      <router-link 
-        to="/" 
-        class="text-xs sm:text-sm font-bold text-slate-400 hover:text-white px-4 py-2 rounded-full border border-white/10 hover:border-white/20 bg-white/5 backdrop-blur-md transition-all flex items-center gap-1.5"
-      >
-        <span>Explore as Guest</span>
-        <ChevronRight class="w-3.5 h-3.5" />
-      </router-link>
+      <!-- Security & Trust Badge -->
+      <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs text-slate-300">
+        <ShieldCheck class="w-4 h-4 text-emerald-400" />
+        <span class="hidden sm:inline">WhatsApp Verified Authentication</span>
+        <span class="sm:hidden font-bold">Secure OTP</span>
+      </div>
     </header>
 
     <!-- 3. MAIN DUAL-COLUMN SHOWCASE CONTAINER -->
@@ -231,7 +306,7 @@ onUnmounted(() => {
         <div class="hidden lg:flex lg:col-span-6 flex-col justify-center space-y-6">
           <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-black tracking-wider uppercase w-max backdrop-blur-md shadow-[0_0_15px_rgba(59,130,246,0.15)]">
             <Sparkles class="w-3.5 h-3.5 animate-pulse text-blue-400" />
-            <span>Next-Gen NioxPlay Platform</span>
+            <span>Single Ecosystem Account</span>
           </div>
 
           <h1 class="text-4xl xl:text-5xl font-black text-white leading-tight tracking-tight">
@@ -242,69 +317,70 @@ onUnmounted(() => {
           </h1>
 
           <p class="text-slate-400 text-sm xl:text-base leading-relaxed">
-            Watch thousands of blockbuster movies, popular web series, live TV channels, and Masala shorts. Stream for 100% free with in-bus smart Wi-Fi or anytime on 4G/5G.
+            Watch thousands of blockbuster movies, popular web series, and Masala shorts. Earn real NioxCoins on ads & streaks, redeemable across TakeBus and Highway Dining.
           </p>
 
           <!-- Feature Cards Grid -->
           <div class="grid grid-cols-2 gap-3.5 pt-2">
             <div class="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 backdrop-blur-md flex items-start gap-3 hover:bg-white/[0.06] transition-all">
-              <div class="w-9 h-9 rounded-xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-400 shrink-0">
+              <div class="p-2 rounded-xl bg-blue-500/20 text-blue-400 shrink-0">
                 <Wifi class="w-4 h-4" />
               </div>
               <div>
-                <h4 class="text-xs font-black text-white">Free In-Bus Wi-Fi</h4>
-                <p class="text-[11px] text-slate-400 mt-0.5">5,000+ TakeBus coaches</p>
+                <div class="text-xs font-bold text-white">In-Bus Fast Wi-Fi</div>
+                <div class="text-[11px] text-slate-400">Stream zero mobile data</div>
               </div>
             </div>
 
             <div class="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 backdrop-blur-md flex items-start gap-3 hover:bg-white/[0.06] transition-all">
-              <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
-                <MessageSquare class="w-4 h-4" />
-              </div>
-              <div>
-                <h4 class="text-xs font-black text-white">1-Tap WhatsApp OTP</h4>
-                <p class="text-[11px] text-slate-400 mt-0.5">No passwords needed</p>
-              </div>
-            </div>
-
-            <div class="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 backdrop-blur-md flex items-start gap-3 hover:bg-white/[0.06] transition-all">
-              <div class="w-9 h-9 rounded-xl bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-400 shrink-0">
-                <Film class="w-4 h-4" />
-              </div>
-              <div>
-                <h4 class="text-xs font-black text-white">4K & Dolby Audio</h4>
-                <p class="text-[11px] text-slate-400 mt-0.5">Ultra HD theatrical quality</p>
-              </div>
-            </div>
-
-            <div class="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 backdrop-blur-md flex items-start gap-3 hover:bg-white/[0.06] transition-all">
-              <div class="w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 shrink-0">
+              <div class="p-2 rounded-xl bg-amber-500/20 text-amber-400 shrink-0">
                 <Flame class="w-4 h-4" />
               </div>
               <div>
-                <h4 class="text-xs font-black text-white">Masala Shorts</h4>
-                <p class="text-[11px] text-slate-400 mt-0.5">Fast vertical reels & clips</p>
+                <div class="text-xs font-bold text-white">NioxCoin Rewards</div>
+                <div class="text-[11px] text-slate-400">Earn coins by watching</div>
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 backdrop-blur-md flex items-start gap-3 hover:bg-white/[0.06] transition-all">
+              <div class="p-2 rounded-xl bg-purple-500/20 text-purple-400 shrink-0">
+                <Tv class="w-4 h-4" />
+              </div>
+              <div>
+                <div class="text-xs font-bold text-white">Universal SSO</div>
+                <div class="text-[11px] text-slate-400">1 Login for all NIOX apps</div>
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 backdrop-blur-md flex items-start gap-3 hover:bg-white/[0.06] transition-all">
+              <div class="p-2 rounded-xl bg-emerald-500/20 text-emerald-400 shrink-0">
+                <ShieldCheck class="w-4 h-4" />
+              </div>
+              <div>
+                <div class="text-xs font-bold text-white">Instant WhatsApp OTP</div>
+                <div class="text-[11px] text-slate-400">No passwords needed</div>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- RIGHT AUTH CARD (Glassmorphic Luxury OTT Box) -->
+        <!-- RIGHT AUTH CARD (Glassmorphism Modal) -->
         <div class="lg:col-span-6 w-full max-w-md mx-auto">
-          <div class="relative rounded-3xl bg-[#0e1017]/80 backdrop-blur-2xl border border-white/10 shadow-[0_20px_70px_rgba(0,0,0,0.8)] p-6 sm:p-9 overflow-hidden">
-            <!-- Top Subtle Border Glow -->
-            <div class="absolute -top-px left-8 right-8 h-px bg-gradient-to-r from-transparent via-blue-500 to-transparent"></div>
+          <div class="relative overflow-hidden rounded-3xl bg-[#0e1017]/90 border border-white/15 p-6 sm:p-8 backdrop-blur-2xl shadow-[0_20px_60px_rgba(0,0,0,0.8)] transition-all">
+            
+            <!-- Ambient Card Top Accent Line -->
+            <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500"></div>
 
             <!-- Card Header -->
-            <div class="text-center mb-6 sm:mb-7">
+            <div class="text-center mb-6">
               <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white mx-auto mb-3.5 shadow-lg shadow-blue-500/25">
                 <Play class="w-6 h-6 fill-white ml-0.5" />
               </div>
               <h2 class="text-2xl sm:text-3xl font-black text-white tracking-tight">
-                {{ step === 1 ? 'Sign In / Register' : 'Enter Verification Code' }}
+                {{ step === 1 ? 'Sign In / Register' : (step === 2 ? 'Verification Code' : 'Who is Watching?') }}
               </h2>
               <p class="text-xs text-slate-400 mt-1.5 font-medium">
-                {{ step === 1 ? 'Enter your 10-digit mobile number to get instant access' : 'Enter the 4-digit code sent directly to your WhatsApp' }}
+                {{ step === 1 ? 'Enter your 10-digit mobile number to access all NIOX services' : (step === 2 ? 'Enter the 4-digit code sent directly to your WhatsApp' : 'Personalize your profile to complete setup') }}
               </p>
             </div>
 
@@ -327,7 +403,7 @@ onUnmounted(() => {
             </div>
 
             <!-- Form Flow -->
-            <form @submit.prevent="step === 1 ? requestOtp() : handleLogin()" class="space-y-5">
+            <form @submit.prevent="step === 1 ? requestOtp() : (step === 2 ? handleLogin() : handleProfileComplete())" class="space-y-5">
               
               <!-- STEP 1: 10-Digit Mobile Input -->
               <div v-if="step === 1" class="space-y-4">
@@ -383,7 +459,7 @@ onUnmounted(() => {
               </div>
 
               <!-- STEP 2: 4-Digit OTP Boxes -->
-              <div v-else class="space-y-4">
+              <div v-else-if="step === 2" class="space-y-4">
                 <!-- Verified Phone Display -->
                 <div class="p-3 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between">
                   <div class="flex items-center gap-2">
@@ -450,66 +526,140 @@ onUnmounted(() => {
                 <button 
                   type="submit" 
                   :disabled="loading || otpValue.length < 4"
-                  class="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-blue-600 hover:from-emerald-500 hover:to-blue-500 text-white font-black text-sm uppercase tracking-wider shadow-lg shadow-emerald-600/30 hover:shadow-emerald-600/50 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+                  class="w-full py-4 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-black text-sm uppercase tracking-wider shadow-lg shadow-blue-600/30 hover:shadow-blue-600/50 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
                 >
                   <span v-if="loading" class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-                  <span>{{ loading ? 'Verifying Code...' : 'Verify & Watch Now →' }}</span>
+                  <span>{{ loading ? 'Verifying Code...' : 'Confirm & Continue →' }}</span>
                 </button>
               </div>
+
+              <!-- STEP 3: First-time Profile Setup ("Who is Watching", Name, Gender) -->
+              <div v-else-if="step === 3" class="space-y-4">
+                <div class="p-3.5 rounded-2xl bg-gradient-to-r from-blue-900/30 to-indigo-900/30 border border-blue-500/30 flex items-center gap-3">
+                  <div class="p-2 rounded-xl bg-yellow-500/20 text-yellow-400 shrink-0">
+                    <Sparkles class="w-5 h-5" />
+                  </div>
+                  <div class="text-xs text-blue-200">
+                    <strong class="text-white">+100 NioxCoins</strong> welcome bonus unlocked for setting up your profile!
+                  </div>
+                </div>
+
+                <!-- Full Name Input -->
+                <div>
+                  <label class="block text-[11px] font-black uppercase tracking-wider text-slate-300 mb-1.5">
+                    Your Full Name
+                  </label>
+                  <input 
+                    v-model="userName"
+                    type="text" 
+                    placeholder="e.g. Rahul Sharma"
+                    required
+                    class="w-full px-4 py-3 rounded-2xl bg-[#08090e] border border-white/20 text-white font-bold text-sm placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-all"
+                  />
+                </div>
+
+                <!-- Gender Selection Chips -->
+                <div>
+                  <label class="block text-[11px] font-black uppercase tracking-wider text-slate-300 mb-2">
+                    Gender
+                  </label>
+                  <div class="grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      @click="userGender = 'male'"
+                      class="py-2.5 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5"
+                      :class="userGender === 'male' ? 'bg-blue-600 text-white border-blue-400 shadow-md' : 'bg-white/5 text-slate-400 border-white/10 hover:bg-white/10 hover:text-white'"
+                    >
+                      <span>👨</span>
+                      <span>Male</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      @click="userGender = 'female'"
+                      class="py-2.5 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5"
+                      :class="userGender === 'female' ? 'bg-pink-600 text-white border-pink-400 shadow-md' : 'bg-white/5 text-slate-400 border-white/10 hover:bg-white/10 hover:text-white'"
+                    >
+                      <span>👩</span>
+                      <span>Female</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      @click="userGender = 'other'"
+                      class="py-2.5 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5"
+                      :class="userGender === 'other' ? 'bg-purple-600 text-white border-purple-400 shadow-md' : 'bg-white/5 text-slate-400 border-white/10 hover:bg-white/10 hover:text-white'"
+                    >
+                      <span>🌟</span>
+                      <span>Other</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Who is Watching Profile Type -->
+                <div>
+                  <label class="block text-[11px] font-black uppercase tracking-wider text-slate-300 mb-2">
+                    Who is Watching Profile
+                  </label>
+                  <div class="grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      @click="watchingProfile = 'Personal'"
+                      class="py-2 px-2.5 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1"
+                      :class="watchingProfile === 'Personal' ? 'bg-emerald-600/30 text-emerald-300 border-emerald-500' : 'bg-white/5 text-slate-400 border-white/10'"
+                    >
+                      <span>🎬</span>
+                      <span>Personal</span>
+                    </button>
+                    <button
+                      type="button"
+                      @click="watchingProfile = 'Family'"
+                      class="py-2 px-2.5 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1"
+                      :class="watchingProfile === 'Family' ? 'bg-amber-600/30 text-amber-300 border-amber-500' : 'bg-white/5 text-slate-400 border-white/10'"
+                    >
+                      <span>👨‍👩‍👧</span>
+                      <span>Family</span>
+                    </button>
+                    <button
+                      type="button"
+                      @click="watchingProfile = 'Kids'"
+                      class="py-2 px-2.5 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1"
+                      :class="watchingProfile === 'Kids' ? 'bg-indigo-600/30 text-indigo-300 border-indigo-500' : 'bg-white/5 text-slate-400 border-white/10'"
+                    >
+                      <span>🍿</span>
+                      <span>Kids</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Submit CTA Button -->
+                <button 
+                  type="submit" 
+                  :disabled="loading || !userName.trim()"
+                  class="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-blue-600 hover:from-emerald-500 hover:to-blue-500 text-white font-black text-sm uppercase tracking-wider shadow-lg shadow-emerald-600/30 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+                >
+                  <span v-if="loading" class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                  <span>{{ loading ? 'Saving Profile...' : 'Confirm & Start Watching ➔' }}</span>
+                </button>
+              </div>
+
             </form>
 
-            <!-- Card Bottom Trust Note -->
-            <div class="mt-6 pt-5 border-t border-white/10 flex items-center justify-center gap-2 text-[11px] text-slate-400">
-              <Lock class="w-3.5 h-3.5 text-slate-400" />
-              <span>256-Bit Encrypted & WhatsApp Protected</span>
+            <!-- Bottom Single Ecosystem Note -->
+            <div class="mt-6 pt-5 border-t border-white/10 flex items-center justify-center gap-2 text-center text-slate-400 text-[11px]">
+              <Lock class="w-3.5 h-3.5 text-slate-500" />
+              <span>Unified login for NioxPlay, TakeBus & Highway Halts</span>
             </div>
 
-            <!-- Switch to Sign up link -->
-            <p class="text-xs text-slate-400 text-center mt-4">
-              Need a new account? 
-              <router-link to="/signup" class="text-blue-400 hover:text-blue-300 font-bold hover:underline ml-1">
-                Create Account
-              </router-link>
-            </p>
           </div>
         </div>
 
       </div>
     </main>
 
-    <!-- 4. FOOTER -->
-    <footer class="relative z-10 w-full py-4 text-center text-xs text-slate-400 border-t border-white/5 bg-[#07080c]/80 backdrop-blur-md">
-      <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-        <p>© 2026 NIOX Play OTT. All rights reserved.</p>
-        <div class="flex items-center gap-4 text-[11px]">
-          <a href="/terms" class="hover:text-slate-300 transition-colors">Terms of Use</a>
-          <span>•</span>
-          <a href="/privacy" class="hover:text-slate-300 transition-colors">Privacy Policy</a>
-          <span>•</span>
-          <a href="/help" class="hover:text-slate-300 transition-colors">Help Center</a>
-        </div>
-      </div>
+    <!-- 4. FOOTER NOTE -->
+    <footer class="relative z-20 w-full px-6 py-4 text-center text-[11px] text-slate-500 border-t border-white/5 bg-[#07080c]/80 backdrop-blur-sm">
+      © {{ new Date().getFullYear() }} NIOX Ecosystem. All Rights Reserved.
     </footer>
   </div>
 </template>
-
-<style scoped>
-@keyframes pulse-subtle {
-  0%, 100% { opacity: 0.15; transform: scale(1); }
-  50% { opacity: 0.25; transform: scale(1.05); }
-}
-
-.animate-pulse-subtle {
-  animation: pulse-subtle 8s infinite ease-in-out;
-}
-</style>
-
-<style scoped>
-.fade-enter-active, .fade-leave-active {
-  transition: opacity 0.3s ease, transform 0.3s ease;
-}
-.fade-enter-from, .fade-leave-to {
-  opacity: 0;
-  transform: translateX(-10px);
-}
-</style>
