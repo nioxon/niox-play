@@ -53,7 +53,7 @@ export const initCapacitorApp = async (router) => {
 
     // 6. Device Telemetry Info
     const info = await Device.getInfo().catch(() => ({}))
-    console.log(`🚀 NIOX Play Native Engine initialized on ${info.platform || 'web'} (${info.model || 'browser'})`)
+    console.log(`🚀 NioxPlay Native Engine initialized on ${info.platform || 'web'} (${info.model || 'browser'})`)
   } catch (err) {
     console.warn('Capacitor initialization notice:', err)
   }

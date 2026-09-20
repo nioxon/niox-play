@@ -10,7 +10,7 @@ export default {
       const res = await axios.post('https://master-api.nioxon.cloud/api/v1/auth/whatsapp/send-otp', {
         mobile: cleanPhone,
         action,
-        app_name: 'NIOX Play'
+        app_name: 'NioxPlay'
       });
       return {
         Niox_Play_App: [{

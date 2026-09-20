@@ -354,8 +354,8 @@ onUnmounted(() => {
           class="w-full text-left p-3 rounded-2xl bg-gradient-to-br from-emerald-950/70 via-slate-900/90 to-teal-950/60 border border-emerald-500/35 shadow-[0_0_20px_rgba(16,185,129,0.15)] group relative overflow-hidden active:scale-[0.98] transition-all"
         >
           <div class="flex items-start gap-3">
-            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-[0_0_12px_rgba(16,185,129,0.4)] flex-shrink-0 group-hover:scale-110 transition-transform">
-              <Bus class="w-5 h-5" />
+            <div class="w-10 h-10 rounded-xl bg-white p-1.5 flex items-center justify-center shadow-[0_0_12px_rgba(16,185,129,0.3)] flex-shrink-0 group-hover:scale-105 transition-transform">
+              <img src="@/assets/logo/takebus-logo.png" alt="TakeBus" class="w-full h-full object-contain" />
             </div>
             <div class="flex-1 min-w-0">
               <div class="flex items-center gap-1.5">
@@ -517,8 +517,8 @@ onUnmounted(() => {
         @click="openTakeBus"
         class="flex items-center w-full p-3 rounded-xl transition-all duration-300 relative group/link text-emerald-400 hover:text-emerald-200 bg-emerald-950/30 hover:bg-emerald-600/20 border border-emerald-500/25 text-left"
       >
-        <div class="w-8 flex justify-center items-center flex-shrink-0">
-          <Bus class="w-5 h-5 text-emerald-400" />
+        <div class="w-8 h-8 rounded-lg bg-white p-1 flex justify-center items-center flex-shrink-0 shadow-[0_0_10px_rgba(16,185,129,0.3)] group-hover/link:scale-105 transition-transform">
+          <img src="@/assets/logo/takebus-logo.png" alt="TakeBus" class="w-full h-full object-contain" />
         </div>
         <div class="opacity-0 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap ml-3 flex items-center justify-between flex-1">
           <span class="font-extrabold text-[14px] text-emerald-300">TakeBus.in</span>

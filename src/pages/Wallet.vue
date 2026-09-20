@@ -265,8 +265,8 @@ onMounted(() => {
       <!-- 2. TakeBus Travel Cashback -->
       <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 flex flex-col justify-between">
         <div class="flex items-start justify-between mb-2">
-          <div class="p-2 rounded-xl bg-emerald-500/20 text-emerald-400">
-            <Bus class="w-4 h-4" />
+          <div class="w-8 h-8 rounded-xl bg-white p-1 flex items-center justify-center shadow-md">
+            <img src="@/assets/logo/takebus-logo.png" alt="TakeBus" class="w-full h-full object-contain" />
           </div>
           <span class="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">+50 Coins</span>
         </div>
