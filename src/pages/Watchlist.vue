@@ -57,7 +57,10 @@ const navigateToItem = (item) => {
 </script>
 
 <template>
-  <div class="min-h-screen pt-24 pb-20 px-4 md:px-12 max-w-[1600px] mx-auto relative z-10">
+  <div 
+    class="min-h-screen pb-20 px-4 md:px-12 max-w-[1600px] mx-auto relative z-10"
+    :style="{ paddingTop: 'max(92px, calc(76px + env(safe-area-inset-top, 0px)))' }"
+  >
     
     <!-- Header -->
     <div class="mb-10 md:mb-12">

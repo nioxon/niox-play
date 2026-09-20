@@ -98,7 +98,10 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-[#07080c] text-white pt-20 pb-28 px-4 sm:px-6 max-w-4xl mx-auto">
+  <div 
+    class="min-h-screen bg-[#07080c] text-white pb-28 px-4 sm:px-6 max-w-4xl mx-auto"
+    :style="{ paddingTop: 'max(88px, calc(72px + env(safe-area-inset-top, 0px)))' }"
+  >
     
     <!-- Header Title & Connectivity Pill -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">

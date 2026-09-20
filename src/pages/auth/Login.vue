@@ -276,7 +276,10 @@ onUnmounted(() => {
     </div>
 
     <!-- 2. BRAND TOP HEADER -->
-    <header class="relative z-20 w-full px-6 sm:px-12 py-5 flex items-center justify-between">
+    <header 
+      class="relative z-20 w-full px-6 sm:px-12 pb-5 flex items-center justify-between"
+      :style="{ paddingTop: 'max(20px, calc(16px + env(safe-area-inset-top, 0px)))' }"
+    >
       <router-link to="/" class="flex items-center gap-3 group">
         <div class="relative">
           <div class="absolute -inset-1 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-xl blur-xs opacity-75 group-hover:opacity-100 transition duration-300"></div>

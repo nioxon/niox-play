@@ -155,7 +155,10 @@ onMounted(fetchProfileAndData)
 </script>
 
 <template>
-  <div class="min-h-screen pt-20 md:pt-28 px-4 md:px-12 pb-24 relative z-10 max-w-[1600px] mx-auto">
+  <div 
+    class="min-h-screen px-4 md:px-12 pb-24 relative z-10 max-w-[1600px] mx-auto md:pt-28"
+    :style="{ paddingTop: 'max(84px, calc(68px + env(safe-area-inset-top, 0px)))' }"
+  >
     <!-- Loading Spinner -->
     <div v-if="isLoading" class="flex justify-center items-center h-[50vh]">
       <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500"></div>
