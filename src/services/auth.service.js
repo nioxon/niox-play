@@ -5,29 +5,47 @@ export default {
   async sendOtp(phone, action = 'login') {
     const cleanPhone = String(phone).replace(/[^0-9]/g, '').slice(-10);
     
+    // 1. Direct dispatch via Master API WhatsApp service (highest reliability)
     try {
-      // 1. Primary endpoint via OTT API
+      const res = await axios.post('https://master-api.nioxon.cloud/api/v1/auth/whatsapp/send-otp', {
+        mobile: cleanPhone,
+        action,
+        app_name: 'NIOX Play'
+      });
+      return {
+        Niox_Play_App: [{
+          msg: `OTP code dispatched to your WhatsApp (+91 ${cleanPhone}).`,
+          success: '1',
+          phone: cleanPhone,
+          ...res.data
+        }]
+      };
+    } catch (err) {
+      console.warn('master-api auth/whatsapp/send-otp failed, trying OTT API fallback:', err);
+    }
+
+    // 2. Fallback via OTT API /send_otp
+    try {
       return await postNioxData('/send_otp', { phone: cleanPhone, mobile: cleanPhone, action });
     } catch (err) {
-      console.warn('Primary OTT API /send_otp error, attempting fallback to core WhatsApp service:', err);
-      
-      // 2. Transparent fallback to master-api WhatsApp Auth endpoint
-      try {
-        const fallbackRes = await axios.post('https://master-api.nioxon.cloud/api/v1/whatsapp/auth/send-otp', {
-          mobile: cleanPhone,
-          action,
-          app_name: 'NIOX Play'
-        });
-        return {
-          Niox_Play_App: [{
-            msg: `OTP code dispatched to your WhatsApp (+91 ${cleanPhone}).`,
-            success: '1',
-            phone: cleanPhone
-          }]
-        };
-      } catch (fallbackErr) {
-        throw err;
-      }
+      console.warn('OTT API /send_otp failed, trying passenger auth fallback:', err);
+    }
+
+    // 3. Fallback via Passenger WhatsApp Auth
+    try {
+      const res = await axios.post('https://master-api.nioxon.cloud/api/v1/passenger/auth/send-otp', {
+        mobile: cleanPhone
+      });
+      return {
+        Niox_Play_App: [{
+          msg: `OTP code dispatched to your WhatsApp (+91 ${cleanPhone}).`,
+          success: '1',
+          phone: cleanPhone,
+          ...res.data
+        }]
+      };
+    } catch (err) {
+      throw err;
     }
   },
   login(phone, otp) {
