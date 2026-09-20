@@ -7,7 +7,7 @@ import Toast from '@/components/ui/Toast.vue'
 const route = useRoute()
 
 const hideNavbar = computed(() => {
-  return route.path.startsWith('/watch-') || route.path.startsWith('/masala-show') || route.path === '/login'
+  return route.path.startsWith('/watch-') || route.path.startsWith('/masala-show') || route.path === '/login' || route.path === '/signup'
 })
 </script>
 
