@@ -1,24 +1,24 @@
 import axios from 'axios'
 import { connectionState } from '../store/api'
 
-// Resolve NIOX Core API base URL
+// Resolve NIOX Core API base URL (Passenger ticketing, TakeBus, Halts, WhatsApp)
 export const getNioxApiBase = () => {
-  if (connectionState.isLocalBus && connectionState.apiBase) {
+  if (connectionState.isLocalBus && connectionState.apiBase && !connectionState.apiBase.includes('nioxplay.com')) {
     return connectionState.apiBase
   }
 
   if (typeof window !== 'undefined') {
     const host = window.location.hostname.toLowerCase()
     if (host.includes('nioxplay.com') || host.includes('nioxon.cloud') || host.includes('nioxon.ink')) {
-      return 'https://nioxplay.nioxon.cloud/api/v1'
+      return 'https://master-api.nioxon.cloud/api/v1'
     }
   }
 
-  const envUrl = import.meta.env.VITE_NIOX_API_URL || import.meta.env.VITE_API_BASE_URL
+  const envUrl = import.meta.env.VITE_NIOX_API_URL
   if (envUrl) return envUrl.replace(/\/+$/, '')
 
   return import.meta.env.PROD
-    ? 'https://nioxplay.nioxon.cloud/api/v1'
+    ? 'https://master-api.nioxon.cloud/api/v1'
     : 'https://nioxapi.test/api/v1'
 }
 
