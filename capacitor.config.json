@@ -5,11 +5,14 @@
   "bundledWebRuntime": false,
   "server": {
     "androidScheme": "https",
+    "iosScheme": "ionic",
     "cleartext": true,
     "allowNavigation": [
       "*.nioxplay.com",
       "*.nioxon.cloud",
       "*.nioxon.ink",
+      "*.takebus.in",
+      "takebus.in",
       "*.test",
       "192.168.*.*",
       "10.*.*.*"
@@ -19,14 +22,14 @@
     "SplashScreen": {
       "launchShowDuration": 2000,
       "launchAutoHide": true,
-      "backgroundColor": "#020617",
+      "backgroundColor": "#07080c",
       "androidSplashResourceName": "splash",
       "androidScaleType": "CENTER_CROP",
       "showSpinner": false
     },
     "StatusBar": {
       "style": "DARK",
-      "backgroundColor": "#020617"
+      "backgroundColor": "#07080c"
     }
   }
 }
