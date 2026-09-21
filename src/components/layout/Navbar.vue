@@ -58,13 +58,70 @@ const handleAuthAction = () => {
   }
 }
 
+const openEcosystemApp = async (targetApp, baseUrl) => {
+  closeSidebar()
+  const phone = user.value?.phone || user.value?.mobile
+  if (!isAuthenticated.value || !phone) {
+    window.open(baseUrl, '_blank', 'noopener,noreferrer')
+    return
+  }
+
+  // Pre-open window synchronously to prevent popup blocker
+  const newTab = window.open('', '_blank')
+  if (newTab) {
+    try {
+      newTab.document.write(`
+        <!DOCTYPE html>
+        <html style="background:#090a0f;color:#fff;font-family:system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;">
+          <div style="text-align:center;">
+            <div style="width:36px;height:36px;border:3px solid rgba(255,255,255,0.15);border-top-color:#3b82f6;border-radius:50%;animation:spin 0.8s linear infinite;margin:0 auto 14px;"></div>
+            <p style="font-size:13px;font-weight:600;letter-spacing:0.5px;color:#94a3b8;">Single Sign-On Authentication...</p>
+          </div>
+          <style>@keyframes spin{to{transform:rotate(360deg)}}</style>
+        </html>
+      `)
+    } catch {}
+  }
+
+  try {
+    const res = await axios.post('https://master-api.nioxon.cloud/api/v1/auth/sso/token', {
+      mobile: phone,
+      target_app: targetApp,
+      name: user.value?.name,
+      email: user.value?.email
+    }, { timeout: 5000 })
+
+    if (res.data?.success && res.data?.token) {
+      const sep = baseUrl.includes('?') ? '&' : '?'
+      const targetUrl = `${baseUrl}${sep}sso_token=${encodeURIComponent(res.data.token)}`
+      if (newTab) {
+        newTab.location.href = targetUrl
+      } else {
+        window.open(targetUrl, '_blank', 'noopener,noreferrer')
+      }
+      return
+    }
+  } catch (err) {
+    console.warn('SSO token acquisition failed, fallback to direct URL:', err)
+  }
+
+  if (newTab) {
+    newTab.location.href = baseUrl
+  } else {
+    window.open(baseUrl, '_blank', 'noopener,noreferrer')
+  }
+}
+
 const openExternalApp = (url) => {
+  if (url.includes('takebus.in')) return openEcosystemApp('takebus', 'https://takebus.in')
+  if (url.includes('ads.')) return openEcosystemApp('ads', 'https://ads.nioxplay.com')
+  if (url.includes('creators.')) return openEcosystemApp('creator', 'https://creators.nioxplay.com')
   closeSidebar()
   window.open(url, '_blank', 'noopener,noreferrer')
 }
 
 const openTakeBus = () => {
-  openExternalApp('https://takebus.in')
+  openEcosystemApp('takebus', 'https://takebus.in')
 }
 
 onMounted(() => {
@@ -101,10 +158,8 @@ onUnmounted(() => {
       </button>
 
       <router-link to="/" class="flex items-center gap-2">
-        <img src="@/assets/logo/logo-icon.png" alt="NIOX Play" class="w-7 h-7 drop-shadow-[0_0_10px_rgba(59,130,246,0.6)]" />
-        <span class="font-black text-white text-base tracking-wider bg-gradient-to-r from-blue-400 via-indigo-300 to-white bg-clip-text text-transparent">
-          NIOX PLAY
-        </span>
+        <img src="@/assets/logo/logo-icon.png" alt="NIOX Play" class="w-7 h-7 object-contain" />
+        <img src="@/assets/logo/logo-text.png" alt="NIOX Play" class="h-5 object-contain" />
       </router-link>
     </div>
 
@@ -165,12 +220,10 @@ onUnmounted(() => {
       :style="{ paddingTop: 'max(16px, calc(16px + env(safe-area-inset-top, 0px)))' }"
     >
       <div class="flex items-center gap-2.5">
-        <img src="@/assets/logo/logo-icon.png" alt="NIOX Play" class="w-8 h-8 drop-shadow-[0_0_12px_rgba(59,130,246,0.6)]" />
+        <img src="@/assets/logo/logo-icon.png" alt="NIOX Play" class="w-8 h-8 object-contain" />
         <div>
-          <h2 class="font-black text-white text-base tracking-wider leading-tight bg-gradient-to-r from-blue-400 to-indigo-300 bg-clip-text text-transparent">
-            NIOX PLAY
-          </h2>
-          <p class="text-[10px] text-gray-400 font-medium">Entertainment & Ecosystem Hub</p>
+          <img src="@/assets/logo/logo-text.png" alt="NIOX Play" class="h-5.5 object-contain" />
+          <p class="text-[9px] text-gray-400 font-medium tracking-wide mt-0.5">Entertainment & Ecosystem Hub</p>
         </div>
       </div>
       <button 
@@ -405,7 +458,7 @@ onUnmounted(() => {
 
           <!-- 3. Niox Ads Portal -->
           <button 
-            @click="openExternalApp('https://ads.nioxon.cloud')"
+            @click="openExternalApp('https://ads.nioxplay.com')"
             class="p-2.5 rounded-xl bg-white/[0.04] hover:bg-purple-600/15 border border-white/10 hover:border-purple-500/30 flex flex-col items-start gap-1 transition-all text-left group"
           >
             <div class="p-1.5 rounded-lg bg-purple-500/20 text-purple-400 group-hover:scale-110 transition-transform">
@@ -474,10 +527,8 @@ onUnmounted(() => {
   <aside class="hidden md:flex flex-col fixed left-0 top-0 h-screen w-[80px] hover:w-[270px] bg-gradient-to-r from-[#090a0f] via-[#090a0f]/95 to-transparent hover:bg-[#0c0e14] hover:backdrop-blur-2xl z-50 transition-all duration-500 group py-7 overflow-hidden hover:shadow-[15px_0_40px_rgba(0,0,0,0.8)] border-r border-white/5">
     <!-- Logo -->
     <router-link to="/" class="mb-6 px-6 flex items-center w-full transition-all">
-      <img src="@/assets/logo/logo-icon.png" class="w-8 h-8 flex-shrink-0 drop-shadow-[0_0_12px_rgba(59,130,246,0.6)]" />
-      <span class="opacity-0 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap ml-4 font-black tracking-wider text-white text-lg bg-gradient-to-r from-blue-400 to-indigo-300 bg-clip-text text-transparent">
-        NIOX PLAY
-      </span>
+      <img src="@/assets/logo/logo-icon.png" alt="NIOX Play" class="w-8 h-8 flex-shrink-0 object-contain" />
+      <img src="@/assets/logo/logo-text.png" alt="NIOX Play" class="h-5.5 object-contain opacity-0 group-hover:opacity-100 transition-all duration-300 ml-3.5 flex-shrink-0" />
     </router-link>
 
     <!-- Nav Links -->
@@ -531,6 +582,18 @@ onUnmounted(() => {
         <div class="w-8 flex justify-center items-center flex-shrink-0"><Utensils class="w-5 h-5 text-amber-400" /></div>
         <span class="font-bold text-[14px] opacity-0 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap ml-3 text-amber-300">Food Halts</span>
       </router-link>
+
+      <!-- 8. NIOX Ads -->
+      <button 
+        @click="openExternalApp('https://ads.nioxplay.com')"
+        class="flex items-center w-full p-3 rounded-xl transition-all duration-300 relative group/link text-purple-400 hover:text-purple-200 bg-purple-950/20 hover:bg-purple-600/20 border border-purple-500/25 text-left"
+      >
+        <div class="w-8 flex justify-center items-center flex-shrink-0"><Radio class="w-5 h-5 text-purple-400" /></div>
+        <div class="opacity-0 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap ml-3 flex items-center justify-between flex-1">
+          <span class="font-extrabold text-[14px] text-purple-300">NIOX Ads</span>
+          <ExternalLink class="w-3.5 h-3.5 text-purple-400 mr-2" />
+        </div>
+      </button>
 
       <!-- 8. Search -->
       <router-link to="/search" class="flex items-center w-full p-3 rounded-xl transition-all duration-300 relative group/link" :class="route.path === '/search' ? 'text-white bg-blue-600/20 border border-blue-500/30' : 'text-gray-400 hover:text-white hover:bg-white/5'">

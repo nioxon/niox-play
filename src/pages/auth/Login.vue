@@ -7,7 +7,7 @@ import { useWallet } from '@/store/useWallet'
 import axios from 'axios'
 import { 
   Play, Film, Tv, Flame, Sparkles, ShieldCheck, 
-  MessageSquare, Wifi, CheckCircle2, ArrowRight, 
+  MessageSquare, Smartphone, Wifi, CheckCircle2, ArrowRight, 
   RefreshCw, Lock, ChevronRight, AlertCircle, Eye,
   User, Heart, Sparkle
 } from 'lucide-vue-next'
@@ -19,6 +19,7 @@ const { fetchWallet } = useWallet()
 
 const step = ref(1) // 1: Mobile Input, 2: OTP Verification, 3: First-time Profile Setup
 const phone = ref('')
+const otpChannel = ref('whatsapp') // 'whatsapp' | 'sms'
 const otpDigits = ref(['', '', '', ''])
 const otpInputs = ref([])
 const loading = ref(false)
@@ -102,8 +103,9 @@ const requestOtp = async () => {
   successMessage.value = ''
 
   try {
-    const res = await AuthService.sendOtp(cleanPhone, 'login')
-    const msg = res?.Niox_Play_App?.[0]?.msg || res?.msg || 'OTP dispatched to your WhatsApp.'
+    const res = await AuthService.sendOtp(cleanPhone, 'login', otpChannel.value)
+    const channelName = otpChannel.value === 'sms' ? 'Text Message' : 'WhatsApp'
+    const msg = res?.Niox_Play_App?.[0]?.msg || res?.msg || `OTP code sent to your ${channelName}.`
     successMessage.value = msg
     step.value = 2
     startResendTimer(30)
@@ -113,8 +115,9 @@ const requestOtp = async () => {
       otpInputs.value[0]?.focus()
     })
   } catch (error) {
-    console.error('Failed to dispatch WhatsApp OTP:', error)
-    errorMessage.value = error?.response?.data?.msg || 'Could not send WhatsApp OTP. Please try again.'
+    console.error('Failed to dispatch OTP:', error)
+    const channelName = otpChannel.value === 'sms' ? 'Text Message' : 'WhatsApp'
+    errorMessage.value = error?.response?.data?.msg || `Could not send ${channelName} OTP. Please try again.`
   } finally {
     loading.value = false
   }
@@ -280,25 +283,10 @@ onUnmounted(() => {
       class="relative z-20 w-full px-6 sm:px-12 pb-5 flex items-center justify-between"
       :style="{ paddingTop: 'max(20px, calc(16px + env(safe-area-inset-top, 0px)))' }"
     >
-      <router-link to="/" class="flex items-center gap-3 group">
-        <div class="relative">
-          <div class="absolute -inset-1 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-xl blur-xs opacity-75 group-hover:opacity-100 transition duration-300"></div>
-          <img src="@/assets/logo/logo-icon.png" alt="NIOX Play" class="relative w-9 h-9 sm:w-10 sm:h-10 object-contain drop-shadow" />
-        </div>
-        <div class="flex flex-col">
-          <span class="font-black text-lg sm:text-xl tracking-wider text-white flex items-center gap-1.5">
-            NIOX <span class="bg-gradient-to-r from-blue-400 via-indigo-400 to-purple-400 bg-clip-text text-transparent">PLAY</span>
-          </span>
-          <span class="text-[9px] uppercase tracking-widest text-blue-400 font-bold -mt-0.5">NioxPlay Entertainment</span>
-        </div>
+      <router-link to="/" class="flex items-center gap-2.5 group">
+        <img src="@/assets/logo/logo-icon.png" alt="NIOX Play" class="w-9 h-9 sm:w-10 sm:h-10 object-contain" />
+        <img src="@/assets/logo/logo-text.png" alt="NIOX Play" class="h-6 sm:h-7 object-contain" />
       </router-link>
-
-      <!-- Security & Trust Badge -->
-      <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs text-slate-300">
-        <ShieldCheck class="w-4 h-4 text-emerald-400" />
-        <span class="hidden sm:inline">WhatsApp Verified Authentication</span>
-        <span class="sm:hidden font-bold">Secure OTP</span>
-      </div>
     </header>
 
     <!-- 3. MAIN DUAL-COLUMN SHOWCASE CONTAINER -->
@@ -309,7 +297,7 @@ onUnmounted(() => {
         <div class="hidden lg:flex lg:col-span-6 flex-col justify-center space-y-6">
           <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-black tracking-wider uppercase w-max backdrop-blur-md shadow-[0_0_15px_rgba(59,130,246,0.15)]">
             <Sparkles class="w-3.5 h-3.5 animate-pulse text-blue-400" />
-            <span>Single Ecosystem Account</span>
+            <span>Unlimited Entertainment</span>
           </div>
 
           <h1 class="text-4xl xl:text-5xl font-black text-white leading-tight tracking-tight">
@@ -346,22 +334,22 @@ onUnmounted(() => {
             </div>
 
             <div class="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 backdrop-blur-md flex items-start gap-3 hover:bg-white/[0.06] transition-all">
-              <div class="p-2 rounded-xl bg-purple-500/20 text-purple-400 shrink-0">
-                <Tv class="w-4 h-4" />
+              <div class="p-2 rounded-xl bg-indigo-500/20 text-indigo-400 shrink-0">
+                <Film class="w-4 h-4" />
               </div>
               <div>
-                <div class="text-xs font-bold text-white">Universal SSO</div>
-                <div class="text-[11px] text-slate-400">1 Login for all NIOX apps</div>
+                <div class="text-xs font-bold text-white">Movies & Shows</div>
+                <div class="text-[11px] text-slate-400">Latest HD regional cinema</div>
               </div>
             </div>
 
             <div class="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 backdrop-blur-md flex items-start gap-3 hover:bg-white/[0.06] transition-all">
-              <div class="p-2 rounded-xl bg-emerald-500/20 text-emerald-400 shrink-0">
-                <ShieldCheck class="w-4 h-4" />
+              <div class="p-2 rounded-xl bg-rose-500/20 text-rose-400 shrink-0">
+                <Sparkles class="w-4 h-4" />
               </div>
               <div>
-                <div class="text-xs font-bold text-white">Instant WhatsApp OTP</div>
-                <div class="text-[11px] text-slate-400">No passwords needed</div>
+                <div class="text-xs font-bold text-white">Masala Shorts 🔥</div>
+                <div class="text-[11px] text-slate-400">Non-stop viral reels</div>
               </div>
             </div>
           </div>
@@ -376,14 +364,12 @@ onUnmounted(() => {
 
             <!-- Card Header -->
             <div class="text-center mb-6">
-              <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white mx-auto mb-3.5 shadow-lg shadow-blue-500/25">
-                <Play class="w-6 h-6 fill-white ml-0.5" />
-              </div>
+              <img src="@/assets/logo/logo-icon.png" alt="NIOX Play" class="w-14 h-14 mx-auto mb-3 object-contain" />
               <h2 class="text-2xl sm:text-3xl font-black text-white tracking-tight">
                 {{ step === 1 ? 'Sign In / Register' : (step === 2 ? 'Verification Code' : 'Who is Watching?') }}
               </h2>
               <p class="text-xs text-slate-400 mt-1.5 font-medium">
-                {{ step === 1 ? 'Enter your 10-digit mobile number to access all NIOX services' : (step === 2 ? 'Enter the 4-digit code sent directly to your WhatsApp' : 'Personalize your profile to complete setup') }}
+                {{ step === 1 ? 'Enter your 10-digit mobile number to access all NioxPlay' : (step === 2 ? (otpChannel === 'sms' ? 'Enter the 4-digit code sent to your SMS inbox' : 'Enter the 4-digit code sent to your WhatsApp') : 'Personalize your profile to complete setup') }}
               </p>
             </div>
 
@@ -408,12 +394,12 @@ onUnmounted(() => {
             <!-- Form Flow -->
             <form @submit.prevent="step === 1 ? requestOtp() : (step === 2 ? handleLogin() : handleProfileComplete())" class="space-y-5">
               
-              <!-- STEP 1: 10-Digit Mobile Input -->
+              <!-- STEP 1: 10-Digit Mobile Input & Delivery Radio Choice -->
               <div v-if="step === 1" class="space-y-4">
                 <div>
                   <div class="flex items-center justify-between mb-2">
                     <label class="block text-[11px] font-black uppercase tracking-wider text-slate-300">
-                      WhatsApp Mobile Number
+                      Mobile Number
                     </label>
                     <span class="text-[10px] text-blue-400 font-bold bg-blue-500/10 px-2 py-0.5 rounded-md">
                       10 Digits Only
@@ -440,13 +426,81 @@ onUnmounted(() => {
                   </div>
                 </div>
 
-                <!-- Instant WhatsApp Delivery Badge -->
-                <div class="p-3 rounded-2xl bg-[#0f1d18]/60 border border-emerald-500/20 flex items-center gap-2.5">
-                  <div class="w-6 h-6 rounded-full bg-emerald-500/20 flex items-center justify-center shrink-0">
-                    <MessageSquare class="w-3.5 h-3.5 text-emerald-400" />
-                  </div>
-                  <div class="text-[11px] text-emerald-200/90 font-medium">
-                    OTP will be delivered directly via official <strong>WhatsApp</strong> in &lt; 2s.
+                <!-- OTP Delivery Method: Radio Choice -->
+                <div>
+                  <label class="block text-[11px] font-black uppercase tracking-wider text-slate-300 mb-2">
+                    Select OTP Delivery Method
+                  </label>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    
+                    <!-- Option 1: WhatsApp Radio Choice -->
+                    <label 
+                      @click="otpChannel = 'whatsapp'"
+                      class="relative flex items-center gap-3 p-3 rounded-2xl border cursor-pointer transition-all duration-200 select-none"
+                      :class="otpChannel === 'whatsapp' 
+                        ? 'bg-emerald-500/10 border-emerald-500/60 shadow-[0_0_15px_rgba(16,185,129,0.15)]' 
+                        : 'bg-white/[0.03] border-white/10 hover:border-white/20 hover:bg-white/[0.06]'"
+                    >
+                      <input 
+                        type="radio" 
+                        name="otpChannel" 
+                        value="whatsapp" 
+                        :checked="otpChannel === 'whatsapp'"
+                        class="sr-only"
+                      />
+                      <!-- Radio Indicator Dot -->
+                      <div 
+                        class="w-4 h-4 rounded-full border flex items-center justify-center transition-all shrink-0"
+                        :class="otpChannel === 'whatsapp' ? 'border-emerald-400 bg-emerald-500/20' : 'border-slate-500 bg-transparent'"
+                      >
+                        <div v-if="otpChannel === 'whatsapp'" class="w-2 h-2 rounded-full bg-emerald-400"></div>
+                      </div>
+
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-7 h-7 rounded-xl bg-emerald-500/20 flex items-center justify-center shrink-0">
+                          <MessageSquare class="w-3.5 h-3.5 text-emerald-400" />
+                        </div>
+                        <div class="min-w-0">
+                          <div class="text-xs font-bold text-white truncate">Get OTP on WhatsApp</div>
+                          <div class="text-[10px] text-emerald-300/80 font-medium">Instant delivery</div>
+                        </div>
+                      </div>
+                    </label>
+
+                    <!-- Option 2: Text Message (SMS) Radio Choice -->
+                    <label 
+                      @click="otpChannel = 'sms'"
+                      class="relative flex items-center gap-3 p-3 rounded-2xl border cursor-pointer transition-all duration-200 select-none"
+                      :class="otpChannel === 'sms' 
+                        ? 'bg-blue-500/10 border-blue-500/60 shadow-[0_0_15px_rgba(59,130,246,0.15)]' 
+                        : 'bg-white/[0.03] border-white/10 hover:border-white/20 hover:bg-white/[0.06]'"
+                    >
+                      <input 
+                        type="radio" 
+                        name="otpChannel" 
+                        value="sms" 
+                        :checked="otpChannel === 'sms'"
+                        class="sr-only"
+                      />
+                      <!-- Radio Indicator Dot -->
+                      <div 
+                        class="w-4 h-4 rounded-full border flex items-center justify-center transition-all shrink-0"
+                        :class="otpChannel === 'sms' ? 'border-blue-400 bg-blue-500/20' : 'border-slate-500 bg-transparent'"
+                      >
+                        <div v-if="otpChannel === 'sms'" class="w-2 h-2 rounded-full bg-blue-400"></div>
+                      </div>
+
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-7 h-7 rounded-xl bg-blue-500/20 flex items-center justify-center shrink-0">
+                          <Smartphone class="w-3.5 h-3.5 text-blue-400" />
+                        </div>
+                        <div class="min-w-0">
+                          <div class="text-xs font-bold text-white truncate">Get OTP on Text SMS</div>
+                          <div class="text-[10px] text-blue-300/80 font-medium">Text message</div>
+                        </div>
+                      </div>
+                    </label>
+
                   </div>
                 </div>
 
@@ -457,7 +511,7 @@ onUnmounted(() => {
                   class="w-full py-4 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-black text-sm uppercase tracking-wider shadow-lg shadow-blue-600/30 hover:shadow-blue-600/50 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
                 >
                   <span v-if="loading" class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-                  <span>{{ loading ? 'Sending WhatsApp OTP...' : 'Get WhatsApp OTP →' }}</span>
+                  <span>{{ loading ? 'Sending OTP...' : (otpChannel === 'sms' ? 'Get OTP on Text SMS →' : 'Get OTP on WhatsApp →') }}</span>
                 </button>
               </div>
 
@@ -465,11 +519,18 @@ onUnmounted(() => {
               <div v-else-if="step === 2" class="space-y-4">
                 <!-- Verified Phone Display -->
                 <div class="p-3 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between">
-                  <div class="flex items-center gap-2">
-                    <span class="text-sm">📱</span>
+                  <div class="flex items-center gap-2.5">
+                    <div 
+                      class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+                      :class="otpChannel === 'sms' ? 'bg-blue-500/20 text-blue-400' : 'bg-emerald-500/20 text-emerald-400'"
+                    >
+                      <component :is="otpChannel === 'sms' ? Smartphone : MessageSquare" class="w-4 h-4" />
+                    </div>
                     <div>
-                      <div class="text-[10px] uppercase font-bold text-slate-400">Recipient Mobile</div>
                       <div class="text-xs font-black text-white font-mono">+91 {{ phone }}</div>
+                      <div class="text-[10px] text-slate-400">
+                        OTP sent via {{ otpChannel === 'sms' ? 'Text Message (SMS)' : 'WhatsApp' }}
+                      </div>
                     </div>
                   </div>
                   <button 
@@ -521,7 +582,7 @@ onUnmounted(() => {
                   >
                     <RefreshCw v-if="loading" class="w-3 h-3 animate-spin" />
                     <span v-if="resendCountdown > 0">Resend in {{ resendCountdown }}s</span>
-                    <span v-else>Resend Code</span>
+                    <span v-else>{{ otpChannel === 'sms' ? 'Resend Text SMS' : 'Resend on WhatsApp' }}</span>
                   </button>
                 </div>
 
@@ -647,12 +708,6 @@ onUnmounted(() => {
               </div>
 
             </form>
-
-            <!-- Bottom Single Ecosystem Note -->
-            <div class="mt-6 pt-5 border-t border-white/10 flex items-center justify-center gap-2 text-center text-slate-400 text-[11px]">
-              <Lock class="w-3.5 h-3.5 text-slate-500" />
-              <span>Unified login for NioxPlay, TakeBus & Highway Halts</span>
-            </div>
 
           </div>
         </div>

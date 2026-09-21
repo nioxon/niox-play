@@ -149,16 +149,34 @@ const handleActivate = async () => {
       ? 'https://master-api.nioxon.cloud/api/v1/creator/register'
       : 'https://master-api.nioxon.cloud/api/v1/advertiser/register';
 
-    await axios.post(targetEndpoint, {
-      name: entityName.value,
-      email: entityEmail.value,
-      mobile: user.value?.phone || user.value?.mobile,
-      user_id: user.value?.id || user.value?.user_id,
-    }, {
-      headers: { Authorization: `Bearer ${user.value?.token}` }
-    }).catch(err => {
+    let ssoToken = null;
+    try {
+      const regRes = await axios.post(targetEndpoint, {
+        name: entityName.value,
+        email: entityEmail.value,
+        mobile: user.value?.phone || user.value?.mobile,
+        user_id: user.value?.id || user.value?.user_id,
+      }, {
+        headers: { Authorization: `Bearer ${user.value?.token}` }
+      });
+      ssoToken = regRes.data?.data?.token || regRes.data?.token;
+    } catch (err) {
       console.warn('Direct master registration fallback:', err);
-    });
+    }
+
+    if (!ssoToken) {
+      try {
+        const ssoRes = await axios.post('https://master-api.nioxon.cloud/api/v1/auth/sso/token', {
+          mobile: user.value?.phone || user.value?.mobile,
+          target_app: props.serviceType,
+          name: entityName.value,
+          email: entityEmail.value
+        });
+        ssoToken = ssoRes.data?.token;
+      } catch (ssoErr) {
+        console.warn('Fallback SSO token generation failed:', ssoErr);
+      }
+    }
 
     emit('activated', {
       type: props.serviceType,
@@ -168,9 +186,13 @@ const handleActivate = async () => {
     close();
 
     // Redirect to respective console with SSO
-    const ssoUrl = props.serviceType === 'creator'
-      ? `https://creators.nioxplay.com/?sso_token=${user.value?.token}`
-      : `https://ads.nioxplay.com/?sso_token=${user.value?.token}`;
+    const baseUrl = props.serviceType === 'creator'
+      ? 'https://creators.nioxplay.com'
+      : 'https://ads.nioxplay.com';
+
+    const ssoUrl = ssoToken
+      ? `${baseUrl}/?sso_token=${encodeURIComponent(ssoToken)}`
+      : baseUrl;
     
     window.open(ssoUrl, '_blank');
   } catch (err) {
