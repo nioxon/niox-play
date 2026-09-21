@@ -14,23 +14,68 @@ export function useAdsEngine(adType, options = {}) {
   const nextAdTime = ref(interval)
   let adTimer = null
 
-  // Logging Functions
-  const logImpression = async (adId) => {
+  // Logging Functions with Rich Passenger & Seat Screen Telemetry
+  const getPassengerTelemetry = () => {
+    let storedUser = null;
     try {
-      await postNioxData('/ad_impression', { ad_id: String(adId) })
-    } catch (e) { console.warn('Failed to log ad impression') }
-  }
+      storedUser = JSON.parse(localStorage.getItem('niox_user') || 'null');
+    } catch (e) {}
+
+    return {
+      user_id: storedUser?.id || storedUser?.user_id || null,
+      mobile: storedUser?.phone || storedUser?.mobile || null,
+      seat_number: localStorage.getItem('niox_seat_number') || localStorage.getItem('seat_number') || null,
+      device_id: localStorage.getItem('niox_device_id') || 'PASSENGER_APP',
+      content_id: options.contentId || options.movieId || options.seriesId || localStorage.getItem('niox_current_content_id') || null,
+      content_type: adType || options.contentType || 'movie'
+    };
+  };
+
+  const logImpression = async (adId, isCompleted = false, duration = 0) => {
+    try {
+      const telemetry = getPassengerTelemetry();
+      await postNioxData('/ad_impression', {
+        ad_id: String(adId),
+        campaign_id: currentAd.value?.campaign_id || String(adId),
+        creative_id: currentAd.value?.creative_id || String(adId),
+        content_id: telemetry.content_id,
+        content_type: telemetry.content_type,
+        user_id: telemetry.user_id,
+        mobile: telemetry.mobile,
+        seat_number: telemetry.seat_number,
+        device_id: telemetry.device_id,
+        watch_duration: duration,
+        completed: isCompleted,
+        played_at: new Date().toISOString()
+      });
+    } catch (e) { 
+      console.warn('Failed to log ad impression with telemetry', e);
+    }
+  };
 
   const handleAdClick = async () => {
     if (currentAd.value && currentAd.value.clickUrl) {
       try {
-        await postNioxData('/ad_click', { ad_id: String(currentAd.value.id) })
-      } catch (e) { console.warn('Failed to log ad click') }
+        const telemetry = getPassengerTelemetry();
+        await postNioxData('/ad_click', { 
+          ad_id: String(currentAd.value.id),
+          campaign_id: currentAd.value?.campaign_id || String(currentAd.value.id),
+          creative_id: currentAd.value?.creative_id || String(currentAd.value.id),
+          content_id: telemetry.content_id,
+          content_type: telemetry.content_type,
+          user_id: telemetry.user_id,
+          mobile: telemetry.mobile,
+          seat_number: telemetry.seat_number,
+          clicked_at: new Date().toISOString()
+        });
+      } catch (e) { 
+        console.warn('Failed to log ad click', e);
+      }
       
       // Open the sponsor's link in a new tab
-      window.open(currentAd.value.clickUrl, '_blank')
+      window.open(currentAd.value.clickUrl, '_blank');
     }
-  }
+  };
 
   const startAd = async () => {
     // Immediately pause the main video while we fetch the ad
@@ -89,11 +134,18 @@ export function useAdsEngine(adType, options = {}) {
 
   const finishAd = (wasWatchedFully = true) => {
     isAdPlaying.value = false
+    let durationWatched = 0
     if (adVideoRef.value) {
+      durationWatched = Math.round(adVideoRef.value.currentTime || 0)
       adVideoRef.value.pause()
       adVideoRef.value.currentTime = 0
     }
     clearInterval(adTimer)
+
+    // Log completion / skip telemetry update
+    if (currentAd.value) {
+      logImpression(currentAd.value.id, wasWatchedFully, durationWatched)
+    }
 
     // Credit NioxCoin profit sharing reward to passenger wallet
     try {
