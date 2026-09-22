@@ -24,9 +24,12 @@ export function useAdsEngine(adType, options = {}) {
 
   const { recordAdWatchReward } = useWallet()
   
-  // Mid-roll intervals (seconds) based on content type (180s / 3m for premium movie/show ad rotation)
-  const interval = adType === 'masala' ? 60 : 180
-  const nextAdTime = ref(interval)
+  // Dynamic intervals & timing (loaded dynamically from global ad settings)
+  const activeInterval = ref(adType === 'masala' ? 60 : 180)
+  const activeRewardCoins = ref(10)
+  const cooldownBuffer = ref(120)
+  const minContentLength = ref(300)
+  const nextAdTime = ref(activeInterval.value)
   let adTimer = null
 
   // Collect Rich Passenger, Seat Screen, & Content Telemetry
@@ -168,6 +171,7 @@ export function useAdsEngine(adType, options = {}) {
       isSponsorship: Boolean(adData.is_sponsorship),
       ctaText: adData.cta_text || 'Learn More',
       skipTime: skipSeconds,
+      rewardCoins: adData.reward_coins || activeRewardCoins.value || 10,
       podIndex: index + 1,
       totalAds: total
     };
@@ -217,6 +221,16 @@ export function useAdsEngine(adType, options = {}) {
       const data = response?.Niox_Play_App !== undefined ? response.Niox_Play_App : (response?.data || response);
       
       let adsToPlay = [];
+
+      // Ingest dynamic global configuration returned from server
+      if (data) {
+        if (data.midroll_interval_sec) activeInterval.value = Number(data.midroll_interval_sec);
+        if (data.cooldown_buffer_sec) cooldownBuffer.value = Number(data.cooldown_buffer_sec);
+        if (data.reward_coins) activeRewardCoins.value = Number(data.reward_coins);
+        if (data.global_config?.midroll_min_content_length_sec) {
+          minContentLength.value = Number(data.global_config.midroll_min_content_length_sec);
+        }
+      }
 
       if (data && Array.isArray(data.ads) && data.ads.length > 0) {
         // Multi-ad pod returned
@@ -290,23 +304,31 @@ export function useAdsEngine(adType, options = {}) {
 
     // Credit NioxCoin profit sharing reward to passenger wallet
     try {
-      const rewardCoins = wasWatchedFully ? 10 : 5;
+      const fullReward = currentAd.value?.rewardCoins || activeRewardCoins.value || 10;
+      const partialReward = Math.round(fullReward / 2) || 5;
+      const rewardCoins = wasWatchedFully ? fullReward : partialReward;
       recordAdWatchReward(rewardCoins, currentAd.value?.title || 'Sponsored Cinema Ad');
     } catch (e) {
       console.warn('Could not credit ad reward:', e);
     }
 
+    const currentPos = adVideoRef.value?.currentTime || 0;
+    nextAdTime.value = currentPos + Math.max(activeInterval.value, cooldownBuffer.value);
+
     if (options.onAdEnd) options.onAdEnd();
   };
 
-  const checkMidRoll = (currentTime) => {
+  const checkMidRoll = (currentTime, duration = 0) => {
+    if (minContentLength.value > 0 && duration > 0 && duration < minContentLength.value) {
+      return;
+    }
     if (currentTime >= nextAdTime.value && !isAdPlaying.value) {
       startAd();
     }
   };
 
   const resetAdTimer = (currentTime = 0) => {
-    nextAdTime.value = currentTime + interval;
+    nextAdTime.value = currentTime + activeInterval.value;
   };
 
   const handleAdKeydown = (e) => {
@@ -332,6 +354,10 @@ export function useAdsEngine(adType, options = {}) {
     currentAd, 
     currentPodIndex, 
     totalPodAds,
+    activeInterval,
+    activeRewardCoins,
+    cooldownBuffer,
+    minContentLength,
     onAdTimeUpdate,
     onAdEnded,
     startAd, 
