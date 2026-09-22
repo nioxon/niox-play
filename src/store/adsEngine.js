@@ -88,23 +88,27 @@ export function useAdsEngine(adType, options = {}) {
       
       // Enforce a hard 2.5s maximum fetch limit to prevent blocking the stream
       const response = await Promise.race([fetchAdPromise, timeoutPromise])
-      const data = response?.Niox_Play_App || response?.data || response
+      const data = response?.Niox_Play_App !== undefined ? response.Niox_Play_App : (response?.data || response)
       
-      const ad = Array.isArray(data) ? data[0] : (data.ad || data)
+      const ad = Array.isArray(data) ? (data.length > 0 ? data[0] : null) : (data?.ad || data)
       
       if (!ad || (!ad.video_url && !ad.url)) throw new Error("No ad inventory available.")
       
+      const skipSeconds = ad.skip_time !== undefined && ad.skip_time !== null ? Number(ad.skip_time) : 5
+
       currentAd.value = {
-        id: ad.id || ad.ad_id || '1',
+        id: String(ad.id || ad.ad_id || '1'),
+        campaign_id: String(ad.campaign_id || ad.id || '1'),
+        creative_id: String(ad.creative_id || ad.id || '1'),
         url: ad.video_url || ad.url,
         title: ad.title || ad.ad_title || 'Advertisement',
         description: ad.description || ad.ad_description || '',
         clickUrl: ad.click_url || ad.redirect_url || '',
-        skipTime: Number(ad.skip_time || ad.skipTime || 10)
+        skipTime: skipSeconds
       }
       
       isAdPlaying.value = true
-      adSkipCountdown.value = currentAd.value.skipTime
+      adSkipCountdown.value = skipSeconds > 0 ? skipSeconds : 0
       
       nextTick(() => {
         if (adVideoRef.value) {
@@ -122,7 +126,7 @@ export function useAdsEngine(adType, options = {}) {
       if (error.message === 'TIMEOUT') {
         console.warn("Ad server took too long to respond, skipping directly to content...")
       } else if (error.message === 'No ad inventory available.') {
-        console.info("No ads scheduled. Playing content directly.")
+        console.info("No active ads scheduled. Playing content directly.")
       } else {
         console.warn("Failed to fetch ad, skipping directly to content...", error.message)
       }
