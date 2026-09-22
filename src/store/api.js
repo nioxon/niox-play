@@ -129,14 +129,30 @@ export const getBaseUrl = () => {
 // Helper for media/image/video asset URLs (switches between local NVMe SSD and Cloudflare CDN)
 export const resolveMediaUrl = (path) => {
   if (!path) return '/assets/placeholder.png';
+  
+  // If already full HTTP/HTTPS URL
   if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('blob:') || path.startsWith('data:')) {
+    // If Backblaze raw URL, rewrite to CDN
+    if (path.includes('backblazeb2.com')) {
+      const parts = path.split(/\/niox-main-bucket\//);
+      if (parts.length > 1) {
+        return `https://cdn.nioxplay.com/${parts[1].replace(/^\/+/, '')}`;
+      }
+    }
     return path;
   }
+
   const cleanPath = path.replace(/^\/+/, '');
 
   // If connected to local bus box, stream directly from onboard SSD
   if (connectionState.isLocalBus && connectionState.mediaBase) {
     return `${connectionState.mediaBase}/${cleanPath}`;
+  }
+
+  // If ads or creatives path when not on bus box, always fetch from Backblaze B2 CDN
+  if (cleanPath.startsWith('ads/') || cleanPath.startsWith('creatives/')) {
+    const s3Path = cleanPath.startsWith('creatives/') ? 'ads/' + cleanPath.slice(10) : cleanPath;
+    return `https://cdn.nioxplay.com/${s3Path}`;
   }
   
   if (typeof window !== 'undefined') {
@@ -152,8 +168,8 @@ export const resolveMediaUrl = (path) => {
     }
   }
 
-  const baseUrl = getBaseUrl().replace(/\/api\/v1\/?$/, '');
-  return `${baseUrl}/${cleanPath}`;
+  // Live Cloud fallback: default all media assets to Backblaze CDN
+  return `https://cdn.nioxplay.com/${cleanPath}`;
 };
 
 const apiClient = axios.create({
