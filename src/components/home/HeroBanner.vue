@@ -3,6 +3,7 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import WatchlistService from '@/services/watchlist.service'
 import { useAuth } from '@/store/useAuth'
+import { postNioxData } from '@/store/api'
 
 const props = defineProps({
   bannerData: {
@@ -25,6 +26,47 @@ const isWatchlistLoading = ref(false)
 
 let interval
 let fadeTimeout
+
+const trackAdImpression = (ad) => {
+  if (!ad || !ad.isSponsored || ad._impressionTracked) return
+  ad._impressionTracked = true
+  const storedUser = localStorage.getItem('niox_user')
+  let phone = ''
+  try { if (storedUser) phone = JSON.parse(storedUser).phone || '' } catch(e){}
+  postNioxData('/ads/track', {
+    campaign_id: ad.campaignId || ad.id,
+    creative_id: ad.creativeId || null,
+    event_type: 'impression',
+    placement_type: 'hero_slider',
+    user_phone: phone,
+    device_type: /Mobile|Android|iPhone/i.test(navigator.userAgent) ? 'mobile' : 'desktop'
+  }).catch(() => {})
+}
+
+const trackAdClick = (ad) => {
+  if (!ad || !ad.isSponsored) return
+  const storedUser = localStorage.getItem('niox_user')
+  let phone = ''
+  try { if (storedUser) phone = JSON.parse(storedUser).phone || '' } catch(e){}
+  postNioxData('/ads/track', {
+    campaign_id: ad.campaignId || ad.id,
+    creative_id: ad.creativeId || null,
+    event_type: 'click',
+    placement_type: 'hero_slider',
+    user_phone: phone,
+    device_type: /Mobile|Android|iPhone/i.test(navigator.userAgent) ? 'mobile' : 'desktop'
+  }).catch(() => {})
+  if (ad.clickUrl) {
+    window.open(ad.clickUrl, '_blank')
+  }
+}
+
+watch(currentIndex, (newIdx) => {
+  const item = props.bannerData[newIdx]
+  if (item && item.isSponsored) {
+    trackAdImpression(item)
+  }
+}, { immediate: true })
 
 const nextShow = () => {
   isVisible.value = false
@@ -72,7 +114,6 @@ const setIndicator = (index) => {
     setAutoPlay()
   }, 400)
 }
-// Removed video watch triggers
 
 // Touch (Swipe) Gestures
 let touchStartX = 0
@@ -87,9 +128,11 @@ const handleTouchEnd = (e) => {
 }
 
 onMounted(() => {
-  // Slight delay ensures the transition triggers after the initial render
   setTimeout(() => {
     isVisible.value = true
+    if (props.bannerData[0]?.isSponsored) {
+      trackAdImpression(props.bannerData[0])
+    }
   }, 100)
   setAutoPlay()
 })
@@ -97,6 +140,10 @@ onMounted(() => {
 const navigateToWatch = () => {
   const show = currentShow.value
   if (!show) return
+  if (show.isSponsored) {
+    trackAdClick(show)
+    return
+  }
   if (show.type === 'show') router.push(`/watch-show/${show.id}`)
   else if (show.type === 'masala') router.push(`/masala-show/${show.id}`)
   else router.push(`/watch-movie/${show.id || 1}`)
@@ -183,8 +230,11 @@ onUnmounted(() => {
     <!-- Content -->
     <div class="relative z-10 px-4 md:px-12 w-full max-w-3xl md:mt-20 flex flex-col items-center md:items-start text-center md:text-left">
       
-      <!-- Ultra Pro Trending Badge -->
-      <div class="inline-flex items-center space-x-2 bg-white/10 backdrop-blur-xl border border-white/10 shadow-[0_0_20px_rgba(0,0,0,0.5)] rounded-full px-3 py-1 mb-4 md:mb-5 text-white text-[10px] md:text-[11px] font-black uppercase tracking-widest drop-shadow-lg transition-all duration-700 transform" :class="isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'">
+      <!-- Ultra Pro Trending / Sponsored Badge -->
+      <div v-if="currentShow.isSponsored" class="inline-flex items-center space-x-2 bg-amber-500/20 backdrop-blur-xl border border-amber-500/40 shadow-[0_0_20px_rgba(245,158,11,0.3)] rounded-full px-3 py-1 mb-4 md:mb-5 text-amber-300 text-[10px] md:text-[11px] font-black uppercase tracking-widest drop-shadow-lg transition-all duration-700 transform" :class="isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'">
+         <span class="text-amber-400 mr-1">✦</span> {{ currentShow.sponsorTag || 'Featured Sponsor' }}
+      </div>
+      <div v-else class="inline-flex items-center space-x-2 bg-white/10 backdrop-blur-xl border border-white/10 shadow-[0_0_20px_rgba(0,0,0,0.5)] rounded-full px-3 py-1 mb-4 md:mb-5 text-white text-[10px] md:text-[11px] font-black uppercase tracking-widest drop-shadow-lg transition-all duration-700 transform" :class="isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'">
          <span class="text-blue-500 animate-pulse mr-1">●</span> Trending #{{ currentIndex + 1 }}
       </div>
 
@@ -193,10 +243,10 @@ onUnmounted(() => {
         <span class="text-white/90" v-if="currentShow.year">{{ currentShow.year }}</span>
         <span class="w-1 h-1 rounded-full bg-gray-500" v-if="currentShow.year && currentShow.seasons"></span>
         <span class="text-white/90" v-if="currentShow.seasons">{{ currentShow.seasons }}</span>
-        <span class="w-1 h-1 rounded-full bg-gray-500"></span>
-        <span class="px-1.5 py-0.5 bg-white/20 rounded-md text-white text-[10px] md:text-xs">{{ currentShow.rating }}</span>
-        <span class="w-1 h-1 rounded-full bg-gray-500"></span>
-        <span class="text-white/90">{{ currentShow.quality }}</span>
+        <span class="w-1 h-1 rounded-full bg-gray-500" v-if="currentShow.rating"></span>
+        <span v-if="currentShow.rating" class="px-1.5 py-0.5 bg-white/20 rounded-md text-white text-[10px] md:text-xs">{{ currentShow.rating }}</span>
+        <span class="w-1 h-1 rounded-full bg-gray-500" v-if="currentShow.quality"></span>
+        <span class="text-white/90" v-if="currentShow.quality">{{ currentShow.quality }}</span>
       </div>
       <h1 class="text-5xl md:text-7xl lg:text-[6rem] font-black mb-4 md:mb-6 drop-shadow-[0_10px_20px_rgba(0,0,0,0.8)] tracking-tighter text-transparent bg-clip-text bg-gradient-to-b from-white to-gray-400 leading-none transition-all duration-700 delay-150 transform" :class="isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'">
         {{ currentShow.title }}
@@ -206,10 +256,16 @@ onUnmounted(() => {
       </p>
       <div class="flex flex-wrap items-center justify-center md:justify-start gap-4 w-full md:w-auto px-4 md:px-0 transition-all duration-700 delay-500 transform" :class="isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'">
         <button @click="navigateToWatch" class="w-full md:w-auto justify-center bg-white hover:bg-gray-200 text-black px-8 py-3.5 md:py-4 rounded-xl font-black text-sm md:text-lg flex items-center shadow-[0_0_30px_rgba(255,255,255,0.3)] hover:shadow-[0_0_40px_rgba(255,255,255,0.5)] hover:-translate-y-1 transition-all group">
-          <svg class="w-5 h-5 md:w-6 md:h-6 mr-2 transition-transform duration-300 group-hover:scale-110" fill="currentColor" viewBox="0 0 20 20"><path d="M4 4l12 6-12 6V4z"></path></svg>
-          Watch Now
+          <template v-if="currentShow.isSponsored">
+            <svg class="w-5 h-5 md:w-6 md:h-6 mr-2 transition-transform duration-300 group-hover:scale-110 text-amber-500" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+            {{ currentShow.ctaText || 'Learn More' }}
+          </template>
+          <template v-else>
+            <svg class="w-5 h-5 md:w-6 md:h-6 mr-2 transition-transform duration-300 group-hover:scale-110" fill="currentColor" viewBox="0 0 20 20"><path d="M4 4l12 6-12 6V4z"></path></svg>
+            Watch Now
+          </template>
         </button>
-        <button @click="toggleWatchlist" :disabled="isWatchlistLoading" class="w-full md:w-auto justify-center bg-white/20 hover:bg-white/30 backdrop-blur-xl text-white px-8 py-3.5 md:py-4 rounded-xl font-bold text-sm md:text-lg hover:-translate-y-1 transition-all border border-white/20 hover:border-white/50 shadow-[0_0_20px_rgba(0,0,0,0.5)] flex items-center disabled:opacity-50">
+        <button v-if="!currentShow.isSponsored" @click="toggleWatchlist" :disabled="isWatchlistLoading" class="w-full md:w-auto justify-center bg-white/20 hover:bg-white/30 backdrop-blur-xl text-white px-8 py-3.5 md:py-4 rounded-xl font-bold text-sm md:text-lg hover:-translate-y-1 transition-all border border-white/20 hover:border-white/50 shadow-[0_0_20px_rgba(0,0,0,0.5)] flex items-center disabled:opacity-50">
           <svg v-if="!currentShow.inWatchlist" class="w-5 h-5 md:w-6 md:h-6 mr-2" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
           <svg v-else class="w-5 h-5 md:w-6 md:h-6 mr-2 text-green-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg>
           {{ currentShow.inWatchlist ? 'Added to Watchlist' : 'Add to Watchlist' }}

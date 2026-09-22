@@ -4,7 +4,7 @@ import HeroBanner from '../components/home/HeroBanner.vue'
 import ContentRow from '../components/home/ContentRow.vue'
 import ContentService from '@/services/ContentService'
 import { useAuth } from '@/store/useAuth'
-import { resolveMediaUrl } from '@/store/api'
+import { resolveMediaUrl, getNioxData } from '@/store/api'
 
 const isLoading = ref(true)
 const sliderData = ref([])
@@ -26,11 +26,13 @@ const decodeHtml = (html) => {
 onMounted(async () => {
   try {
     isLoading.value = true
-    const [homeRes, masalaRes, langRes, genreRes] = await Promise.all([
+    const [homeRes, masalaRes, langRes, genreRes, heroAdRes, posterAdRes] = await Promise.all([
       ContentService.getHome(1),
       ContentService.getMasala(1),
       ContentService.getLanguages(),
-      ContentService.getGenres()
+      ContentService.getGenres(),
+      getNioxData('/ads', { placement: 'hero_slider' }).catch(() => null),
+      getNioxData('/ads', { placement: 'poster' }).catch(() => null)
     ])
     
     // Safely extract Niox_Play_App data from the responses
@@ -41,7 +43,7 @@ onMounted(async () => {
     
     // Map the slider data for the HeroBanner
     const sliderList = homeData.slider || homeData.banners || []
-    sliderData.value = sliderList.map(item => ({
+    const mappedSliders = sliderList.map(item => ({
       id: item.id || item.slider_post_id,
       title: item.title || item.slider_title,
       type: (item.type || item.slider_type)?.toLowerCase() === 'shows' ? 'show' : 'movie',
@@ -51,8 +53,33 @@ onMounted(async () => {
       description: decodeHtml(item.slider_desc || ''),
       trailer: item.slider_video || '',
       year: item.slider_duration || '',
-      seasons: item.slider_seasons || ''
+      seasons: item.slider_seasons || '',
+      isSponsored: false
     }))
+
+    // Ingest sponsored hero sliders if configured in nioxapi
+    if (heroAdRes && (heroAdRes.image_url || heroAdRes.video_url || heroAdRes.ads?.length > 0)) {
+      const rawHeroAds = heroAdRes.ads?.length > 0 ? heroAdRes.ads : [heroAdRes]
+      const sponsoredHeroSlides = rawHeroAds
+        .filter(ad => ad && (ad.image_url || ad.video_url))
+        .map(ad => ({
+          id: `ad-hero-${ad.id}`,
+          campaignId: ad.campaign_id || ad.id,
+          creativeId: ad.creative_id || ad.id,
+          title: ad.title || 'Featured Special',
+          type: 'ad',
+          image: resolveImage(ad.image_url || ad.video_url),
+          quality: 'SPONSORED',
+          rating: 'Ad',
+          description: decodeHtml(ad.description || ''),
+          clickUrl: ad.click_url || '',
+          ctaText: ad.cta_text || 'Learn More',
+          sponsorTag: ad.sponsor_tag || 'Sponsored',
+          isSponsored: true
+        }))
+      mappedSliders.unshift(...sponsoredHeroSlides)
+    }
+    sliderData.value = mappedSliders
 
     // Map dynamically generated Home Sections
     const sectionList = homeData.home_sections || homeData.sections || []
@@ -68,6 +95,33 @@ onMounted(async () => {
         year: video.year || video.movie_duration || video.release_date
       }))
     }))
+
+    // Ingest sponsored poster ads if configured in nioxapi
+    if (posterAdRes && (posterAdRes.image_url || posterAdRes.video_url || posterAdRes.ads?.length > 0)) {
+      const rawPosterAds = posterAdRes.ads?.length > 0 ? posterAdRes.ads : [posterAdRes]
+      const sponsoredPosters = rawPosterAds
+        .filter(ad => ad && (ad.image_url || ad.video_url))
+        .map(ad => ({
+          id: `ad-poster-${ad.id}`,
+          campaignId: ad.campaign_id || ad.id,
+          creativeId: ad.creative_id || ad.id,
+          title: ad.title || 'Partner Promotion',
+          image: resolveImage(ad.image_url || ad.video_url),
+          type: 'ad',
+          match: ad.sponsor_tag || 'SPONSORED',
+          year: ad.cta_text || 'Learn More',
+          clickUrl: ad.click_url || '',
+          isSponsored: true
+        }))
+
+      if (sponsoredPosters.length > 0) {
+        mappedSections.splice(1, 0, {
+          id: 'sponsored-spotlight',
+          title: 'Featured Partner Spotlight',
+          items: sponsoredPosters
+        })
+      }
+    }
 
     // Extract and prepend Recently Watched
     const recentlyWatchedArray = homeData.recently_watched || []

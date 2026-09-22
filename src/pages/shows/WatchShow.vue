@@ -133,7 +133,21 @@ let controlsTimeout = null
 let actionTimeout = null
 
 // Initialize Ads Engine
-const { isAdPlaying, adSkipCountdown, adVideoRef, currentAd, startAd, skipAd, checkMidRoll, resetAdTimer, handleAdKeydown, cleanupAds, handleAdClick } = useAdsEngine('show', {
+const { 
+  isAdPlaying, 
+  adSkipCountdown, 
+  adVideoRef, 
+  currentAd, 
+  onAdTimeUpdate,
+  onAdEnded,
+  startAd, 
+  skipAd, 
+  checkMidRoll, 
+  resetAdTimer, 
+  handleAdKeydown, 
+  cleanupAds, 
+  handleAdClick 
+} = useAdsEngine('show', {
   onAdStart: () => { 
     if (videoRef.value) videoRef.value.pause()
     isPlaying.value = false 
@@ -515,22 +529,29 @@ onUnmounted(() => {
           :src="currentAd?.url" 
           autoplay
           playsinline 
-          @ended="skipAd"
+          @timeupdate="onAdTimeUpdate"
+          @ended="onAdEnded"
           @click.stop="handleAdClick"
           class="w-full h-full object-cover md:object-contain cursor-pointer"
         ></video>
         <button v-if="adSkipCountdown === 0" @click="router.back()" class="absolute top-6 right-6 md:top-8 md:right-8 z-[160] text-white/70 hover:text-white transition-colors bg-black/40 hover:bg-black/60 p-2 md:p-3 rounded-full backdrop-blur-md">
           <svg class="w-5 h-5 md:w-6 md:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path></svg>
         </button>
-        <div class="absolute top-6 left-6 md:left-8 bg-yellow-500 text-black text-xs font-black px-2 py-1 rounded uppercase tracking-wider shadow-lg">
-          Ad
+        <!-- YouTube-Style Multi-Ad Pod Indicator Badge -->
+        <div class="absolute top-6 left-6 md:left-8 flex items-center gap-2 z-[160]">
+          <div class="bg-amber-400 text-black text-xs font-black px-2.5 py-1 rounded-md uppercase tracking-wider shadow-lg flex items-center gap-1.5">
+            <span>Ad {{ currentAd?.podIndex || 1 }} of {{ currentAd?.totalAds || 1 }}</span>
+          </div>
+          <div v-if="currentAd?.sponsorTag" class="bg-black/70 backdrop-blur-md text-white text-xs font-semibold px-2.5 py-1 rounded-md border border-white/20">
+            {{ currentAd.sponsorTag }}
+          </div>
         </div>
         <div v-if="currentAd" class="absolute bottom-6 left-6 md:bottom-8 md:left-8 z-[160] max-w-[280px] md:max-w-sm pointer-events-auto cursor-pointer group" @click.stop="handleAdClick">
           <div class="bg-black/60 hover:bg-black/80 backdrop-blur-md rounded-xl p-4 border border-white/10 hover:border-white/30 shadow-2xl transition-all">
             <div class="flex items-center justify-between mb-1">
-              <div class="text-yellow-500 text-[10px] font-black uppercase tracking-widest">Sponsored</div>
+              <div class="text-yellow-500 text-[10px] font-black uppercase tracking-widest">{{ currentAd.sponsorTag || 'Sponsored' }}</div>
               <div class="text-blue-400 text-[10px] font-bold uppercase tracking-wider flex items-center opacity-80 group-hover:opacity-100 transition-opacity">
-                Learn More <svg class="w-3 h-3 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                {{ currentAd.ctaText || 'Learn More' }} <svg class="w-3 h-3 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
               </div>
             </div>
             <h3 class="text-white font-bold text-sm md:text-base drop-shadow-md">{{ currentAd.title }}</h3>

@@ -7,6 +7,21 @@ export function useAdsEngine(adType, options = {}) {
   const adSkipCountdown = ref(10)
   const adVideoRef = ref(null)
   const currentAd = ref(null)
+  
+  // YouTube-Style Multi-Ad Pod Queue (e.g. Ad 1 of 2, Ad 2 of 2)
+  const adPodQueue = ref([])
+  const currentPodIndex = ref(0)
+  const totalPodAds = ref(1)
+
+  // Quartile telemetry tracker per ad
+  const quartilesLogged = ref({
+    start: false,
+    first_quartile: false,
+    midpoint: false,
+    third_quartile: false,
+    complete: false
+  })
+
   const { recordAdWatchReward } = useWallet()
   
   // Mid-roll intervals (seconds) based on content type (180s / 3m for premium movie/show ad rotation)
@@ -14,7 +29,7 @@ export function useAdsEngine(adType, options = {}) {
   const nextAdTime = ref(interval)
   let adTimer = null
 
-  // Logging Functions with Rich Passenger & Seat Screen Telemetry
+  // Collect Rich Passenger, Seat Screen, & Content Telemetry
   const getPassengerTelemetry = () => {
     let storedUser = null;
     try {
@@ -23,174 +38,308 @@ export function useAdsEngine(adType, options = {}) {
 
     return {
       user_id: storedUser?.id || storedUser?.user_id || null,
-      mobile: storedUser?.phone || storedUser?.mobile || null,
+      mobile: storedUser?.phone || storedUser?.mobile || localStorage.getItem('niox_passenger_phone') || null,
       seat_number: localStorage.getItem('niox_seat_number') || localStorage.getItem('seat_number') || null,
       device_id: localStorage.getItem('niox_device_id') || 'PASSENGER_APP',
       content_id: options.contentId || options.movieId || options.seriesId || localStorage.getItem('niox_current_content_id') || null,
+      content_title: options.contentTitle || localStorage.getItem('niox_current_content_title') || null,
       content_type: adType || options.contentType || 'movie'
     };
   };
 
-  const logImpression = async (adId, isCompleted = false, duration = 0) => {
+  /**
+   * Log Telemetry event with granular passenger mobile number, pod index, & quartiles
+   */
+  const logTelemetry = async (event, duration = 0, isCompleted = false) => {
     try {
       const telemetry = getPassengerTelemetry();
-      await postNioxData('/ad_impression', {
-        ad_id: String(adId),
-        campaign_id: currentAd.value?.campaign_id || String(adId),
-        creative_id: currentAd.value?.creative_id || String(adId),
+      const ad = currentAd.value;
+      if (!ad) return;
+
+      const payload = {
+        event: event, // impression, start, first_quartile, midpoint, third_quartile, complete, skip, click
+        ad_id: String(ad.id),
+        campaign_id: String(ad.campaign_id || ad.id),
+        creative_id: String(ad.creative_id || ad.id),
+        placement_type: 'video_player',
+        pod_index: ad.podIndex || 1,
+        total_pod_ads: ad.totalAds || 1,
         content_id: telemetry.content_id,
         content_type: telemetry.content_type,
+        content_title: telemetry.content_title,
         user_id: telemetry.user_id,
         mobile: telemetry.mobile,
+        user_phone: telemetry.mobile,
         seat_number: telemetry.seat_number,
         device_id: telemetry.device_id,
-        watch_duration: duration,
+        watch_duration: Math.round(duration),
         completed: isCompleted,
         played_at: new Date().toISOString()
+      };
+
+      // Send to both ad_track and fallback endpoints
+      await postNioxData('/ad_track', payload).catch(() => {
+        if (event === 'impression') {
+          return postNioxData('/ad_impression', payload);
+        } else if (event === 'click') {
+          return postNioxData('/ad_click', payload);
+        }
       });
     } catch (e) { 
-      console.warn('Failed to log ad impression with telemetry', e);
+      console.warn(`Failed to log ad telemetry (${event}):`, e);
     }
   };
 
   const handleAdClick = async () => {
-    if (currentAd.value && currentAd.value.clickUrl) {
-      try {
-        const telemetry = getPassengerTelemetry();
-        await postNioxData('/ad_click', { 
-          ad_id: String(currentAd.value.id),
-          campaign_id: currentAd.value?.campaign_id || String(currentAd.value.id),
-          creative_id: currentAd.value?.creative_id || String(currentAd.value.id),
-          content_id: telemetry.content_id,
-          content_type: telemetry.content_type,
-          user_id: telemetry.user_id,
-          mobile: telemetry.mobile,
-          seat_number: telemetry.seat_number,
-          clicked_at: new Date().toISOString()
-        });
-      } catch (e) { 
-        console.warn('Failed to log ad click', e);
-      }
+    if (currentAd.value) {
+      logTelemetry('click', adVideoRef.value?.currentTime || 0, false);
       
-      // Open the sponsor's link in a new tab
-      window.open(currentAd.value.clickUrl, '_blank');
+      if (currentAd.value.clickUrl) {
+        window.open(currentAd.value.clickUrl, '_blank');
+      }
     }
   };
 
+  /**
+   * Real-Time Video Quartile Telemetry (0%, 25%, 50%, 75%, 100%)
+   */
+  const onAdTimeUpdate = () => {
+    const video = adVideoRef.value;
+    if (!video || !video.duration || !currentAd.value) return;
+
+    const current = video.currentTime;
+    const total = video.duration;
+    const progress = current / total;
+
+    if (current >= 0.5 && !quartilesLogged.value.start) {
+      quartilesLogged.value.start = true;
+      logTelemetry('start', current, false);
+    }
+
+    if (progress >= 0.25 && !quartilesLogged.value.first_quartile) {
+      quartilesLogged.value.first_quartile = true;
+      logTelemetry('first_quartile', current, false);
+    }
+
+    if (progress >= 0.50 && !quartilesLogged.value.midpoint) {
+      quartilesLogged.value.midpoint = true;
+      logTelemetry('midpoint', current, false);
+    }
+
+    if (progress >= 0.75 && !quartilesLogged.value.third_quartile) {
+      quartilesLogged.value.third_quartile = true;
+      logTelemetry('third_quartile', current, false);
+    }
+  };
+
+  /**
+   * Play specific ad from the pod queue
+   */
+  const playPodAdAtIndex = (index) => {
+    if (!adPodQueue.value || index >= adPodQueue.value.length) {
+      finishAllAds(true);
+      return;
+    }
+
+    currentPodIndex.value = index;
+    const adData = adPodQueue.value[index];
+    const total = adPodQueue.value.length;
+
+    // Reset quartiles for this new ad
+    quartilesLogged.value = {
+      start: false,
+      first_quartile: false,
+      midpoint: false,
+      third_quartile: false,
+      complete: false
+    };
+
+    const skipSeconds = adData.skip_time !== undefined && adData.skip_time !== null ? Number(adData.skip_time) : 5;
+
+    currentAd.value = {
+      id: String(adData.id || adData.ad_id || '1'),
+      campaign_id: String(adData.campaign_id || adData.id || '1'),
+      creative_id: String(adData.creative_id || adData.id || '1'),
+      url: adData.video_url || adData.url || adData.file_url,
+      title: adData.title || adData.ad_title || 'Advertisement',
+      description: adData.description || adData.ad_description || '',
+      clickUrl: adData.click_url || adData.redirect_url || '',
+      sponsorTag: adData.sponsor_tag || (adData.is_sponsorship ? 'Sponsored' : null),
+      isSponsorship: Boolean(adData.is_sponsorship),
+      ctaText: adData.cta_text || 'Learn More',
+      skipTime: skipSeconds,
+      podIndex: index + 1,
+      totalAds: total
+    };
+
+    adSkipCountdown.value = skipSeconds > 0 ? skipSeconds : 0;
+    clearInterval(adTimer);
+
+    nextTick(() => {
+      if (adVideoRef.value) {
+        adVideoRef.value.currentTime = 0;
+        adVideoRef.value.src = currentAd.value.url;
+        adVideoRef.value.load();
+        
+        adVideoRef.value.play().then(() => {
+          logTelemetry('impression', 0, false);
+        }).catch((err) => {
+          console.warn('Ad auto-play prevented or stream failed:', err);
+        });
+
+        adTimer = setInterval(() => {
+          if (adSkipCountdown.value > 0) adSkipCountdown.value--;
+        }, 1000);
+      }
+    });
+  };
+
+  /**
+   * Request Ad Pod from backend and initiate playback
+   */
   const startAd = async () => {
-    // Immediately pause the main video while we fetch the ad
-    if (options.onAdStart) options.onAdStart()
+    if (options.onAdStart) options.onAdStart();
     
     try {
-      // Fetch the next ad campaign utilizing the Niox API format
-      const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('TIMEOUT')), 2500))
-      const fetchAdPromise = postNioxData('/ads', { ad_type: adType })
+      const telemetry = getPassengerTelemetry();
+      const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('TIMEOUT')), 2500));
       
-      // Enforce a hard 2.5s maximum fetch limit to prevent blocking the stream
-      const response = await Promise.race([fetchAdPromise, timeoutPromise])
-      const data = response?.Niox_Play_App !== undefined ? response.Niox_Play_App : (response?.data || response)
+      const fetchAdPromise = postNioxData('/ads', { 
+        placement: 'video_player',
+        ad_type: adType,
+        content_type: adType,
+        content_id: telemetry.content_id,
+        user_phone: telemetry.mobile,
+        mobile: telemetry.mobile
+      });
       
-      const ad = Array.isArray(data) ? (data.length > 0 ? data[0] : null) : (data?.ad || data)
+      const response = await Promise.race([fetchAdPromise, timeoutPromise]);
+      const data = response?.Niox_Play_App !== undefined ? response.Niox_Play_App : (response?.data || response);
       
-      if (!ad || (!ad.video_url && !ad.url)) throw new Error("No ad inventory available.")
-      
-      const skipSeconds = ad.skip_time !== undefined && ad.skip_time !== null ? Number(ad.skip_time) : 5
+      let adsToPlay = [];
 
-      currentAd.value = {
-        id: String(ad.id || ad.ad_id || '1'),
-        campaign_id: String(ad.campaign_id || ad.id || '1'),
-        creative_id: String(ad.creative_id || ad.id || '1'),
-        url: ad.video_url || ad.url,
-        title: ad.title || ad.ad_title || 'Advertisement',
-        description: ad.description || ad.ad_description || '',
-        clickUrl: ad.click_url || ad.redirect_url || '',
-        skipTime: skipSeconds
+      if (data && Array.isArray(data.ads) && data.ads.length > 0) {
+        // Multi-ad pod returned
+        adsToPlay = data.ads;
+      } else if (Array.isArray(data) && data.length > 0) {
+        adsToPlay = data;
+      } else if (data && (data.video_url || data.url)) {
+        adsToPlay = [data];
       }
-      
-      isAdPlaying.value = true
-      adSkipCountdown.value = skipSeconds > 0 ? skipSeconds : 0
-      
-      nextTick(() => {
-        if (adVideoRef.value) {
-          adVideoRef.value.play().then(() => {
-            // Log impression only when the ad successfully starts playing
-            logImpression(currentAd.value.id)
-          }).catch(() => {})
-          
-          adTimer = setInterval(() => {
-            if (adSkipCountdown.value > 0) adSkipCountdown.value--
-          }, 1000)
-        }
-      })
+
+      if (adsToPlay.length === 0) {
+        throw new Error("No ad inventory available.");
+      }
+
+      adPodQueue.value = adsToPlay;
+      totalPodAds.value = adsToPlay.length;
+      isAdPlaying.value = true;
+
+      // Start playing Ad 1 of Pod
+      playPodAdAtIndex(0);
+
     } catch (error) {
       if (error.message === 'TIMEOUT') {
-        console.warn("Ad server took too long to respond, skipping directly to content...")
+        console.warn("Ad server response timed out, resuming feature film seamlessly...");
       } else if (error.message === 'No ad inventory available.') {
-        console.info("No active ads scheduled. Playing content directly.")
+        console.info("No active ads scheduled. Playing feature film directly.");
       } else {
-        console.warn("Failed to fetch ad, skipping directly to content...", error.message)
+        console.warn("Ad fetch skipped:", error.message);
       }
       
-      // If the API fails or returns no ad, immediately resume the main video
-      if (options.onAdEnd) options.onAdEnd()
+      isAdPlaying.value = false;
+      if (options.onAdEnd) options.onAdEnd();
     }
-  }
+  };
 
-  const finishAd = (wasWatchedFully = true) => {
-    isAdPlaying.value = false
-    let durationWatched = 0
+  /**
+   * Move to Next Ad in Pod or Finish Pod
+   */
+  const onAdEnded = () => {
+    const duration = adVideoRef.value ? Math.round(adVideoRef.value.currentTime || 0) : 0;
+    logTelemetry('complete', duration, true);
+
+    if (currentPodIndex.value < adPodQueue.value.length - 1) {
+      // Advance to next ad in YouTube pod sequence (e.g. Ad 2 of 2)
+      playPodAdAtIndex(currentPodIndex.value + 1);
+    } else {
+      finishAllAds(true);
+    }
+  };
+
+  const skipAd = () => {
+    const duration = adVideoRef.value ? Math.round(adVideoRef.value.currentTime || 0) : 0;
+    logTelemetry('skip', duration, false);
+
+    if (currentPodIndex.value < adPodQueue.value.length - 1) {
+      // Advance to next ad in pod if there is a second ad
+      playPodAdAtIndex(currentPodIndex.value + 1);
+    } else {
+      finishAllAds(false);
+    }
+  };
+
+  const finishAllAds = (wasWatchedFully = true) => {
+    isAdPlaying.value = false;
+    clearInterval(adTimer);
+
     if (adVideoRef.value) {
-      durationWatched = Math.round(adVideoRef.value.currentTime || 0)
-      adVideoRef.value.pause()
-      adVideoRef.value.currentTime = 0
-    }
-    clearInterval(adTimer)
-
-    // Log completion / skip telemetry update
-    if (currentAd.value) {
-      logImpression(currentAd.value.id, wasWatchedFully, durationWatched)
+      adVideoRef.value.pause();
+      adVideoRef.value.currentTime = 0;
     }
 
     // Credit NioxCoin profit sharing reward to passenger wallet
     try {
-      const rewardCoins = wasWatchedFully ? 10 : 5
-      recordAdWatchReward(rewardCoins, currentAd.value?.title || 'Sponsored Cinema Ad')
+      const rewardCoins = wasWatchedFully ? 10 : 5;
+      recordAdWatchReward(rewardCoins, currentAd.value?.title || 'Sponsored Cinema Ad');
     } catch (e) {
-      console.warn('Could not credit ad profit sharing reward:', e)
+      console.warn('Could not credit ad reward:', e);
     }
 
-    if (options.onAdEnd) options.onAdEnd()
-  }
-
-  const skipAd = () => {
-    finishAd(false)
-  }
+    if (options.onAdEnd) options.onAdEnd();
+  };
 
   const checkMidRoll = (currentTime) => {
     if (currentTime >= nextAdTime.value && !isAdPlaying.value) {
-      startAd()
+      startAd();
     }
-  }
+  };
 
   const resetAdTimer = (currentTime = 0) => {
-    nextAdTime.value = currentTime + interval
-  }
+    nextAdTime.value = currentTime + interval;
+  };
 
   const handleAdKeydown = (e) => {
-    if (!isAdPlaying.value) return false
+    if (!isAdPlaying.value) return false;
     if (e.key === ' ' || e.key.toLowerCase() === 'k') {
-      e.preventDefault()
+      e.preventDefault();
       if (adVideoRef.value) {
-        if (adVideoRef.value.paused) adVideoRef.value.play()
-        else adVideoRef.value.pause()
+        if (adVideoRef.value.paused) adVideoRef.value.play();
+        else adVideoRef.value.pause();
       }
     }
-    return true // Event was handled
-  }
+    return true;
+  };
 
   const cleanupAds = () => {
-    clearInterval(adTimer)
-  }
+    clearInterval(adTimer);
+  };
 
-  return { isAdPlaying, adSkipCountdown, adVideoRef, currentAd, startAd, skipAd, checkMidRoll, resetAdTimer, handleAdKeydown, cleanupAds, handleAdClick }
+  return { 
+    isAdPlaying, 
+    adSkipCountdown, 
+    adVideoRef, 
+    currentAd, 
+    currentPodIndex, 
+    totalPodAds,
+    onAdTimeUpdate,
+    onAdEnded,
+    startAd, 
+    skipAd, 
+    checkMidRoll, 
+    resetAdTimer, 
+    handleAdKeydown, 
+    cleanupAds, 
+    handleAdClick 
+  };
 }

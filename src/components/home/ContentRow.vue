@@ -1,6 +1,7 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { postNioxData } from '@/store/api'
 
 const props = defineProps({
   title: {
@@ -37,14 +38,54 @@ const rowRef = ref(null)
 
 const router = useRouter()
 
+const trackAdImpression = (item) => {
+  if (!item || !item.isSponsored || item._impressionTracked) return
+  item._impressionTracked = true
+  const storedUser = localStorage.getItem('niox_user')
+  let phone = ''
+  try { if (storedUser) phone = JSON.parse(storedUser).phone || '' } catch(e){}
+  postNioxData('/ads/track', {
+    campaign_id: item.campaignId || item.id,
+    creative_id: item.creativeId || null,
+    event_type: 'impression',
+    placement_type: 'poster',
+    user_phone: phone,
+    device_type: /Mobile|Android|iPhone/i.test(navigator.userAgent) ? 'mobile' : 'desktop'
+  }).catch(() => {})
+}
+
 // Create a local reactive array for infinite scrolling
 const displayItems = ref([])
 watch(() => props.items, (newItems) => {
-  displayItems.value = newItems.map((item, idx) => ({
-    ...item,
-    _uid: `${item.id}-${idx}` // Guarantee unique keys
-  }))
+  displayItems.value = newItems.map((item, idx) => {
+    if (item.isSponsored) trackAdImpression(item)
+    return {
+      ...item,
+      _uid: `${item.id}-${idx}` // Guarantee unique keys
+    }
+  })
 }, { immediate: true })
+
+const handleItemClick = (item) => {
+  if (item.isSponsored) {
+    const storedUser = localStorage.getItem('niox_user')
+    let phone = ''
+    try { if (storedUser) phone = JSON.parse(storedUser).phone || '' } catch(e){}
+    postNioxData('/ads/track', {
+      campaign_id: item.campaignId || item.id,
+      creative_id: item.creativeId || null,
+      event_type: 'click',
+      placement_type: 'poster',
+      user_phone: phone,
+      device_type: /Mobile|Android|iPhone/i.test(navigator.userAgent) ? 'mobile' : 'desktop'
+    }).catch(() => {})
+    if (item.clickUrl) {
+      window.open(item.clickUrl, '_blank')
+    }
+    return
+  }
+  router.push(getDetailsRoute(item))
+}
 
 const getDetailsRoute = (item) => {
   const targetId = item.slug || item.video_slug || item.series_slug || item.show_slug || item.id
@@ -57,6 +98,10 @@ const getDetailsRoute = (item) => {
 }
 
 const getWatchRoute = (item) => {
+  if (item.isSponsored) {
+    handleItemClick(item)
+    return ''
+  }
   const targetId = item.slug || item.video_slug || item.series_slug || item.show_slug || item.id
   if (item.type === 'show') return `/watch-show/${targetId}`
   if (item.type === 'masala') return `/masala-show/${targetId}`
@@ -131,7 +176,7 @@ const handleScroll = () => {
       <div 
         v-for="(item, index) in displayItems" 
         :key="item._uid" 
-        @click="router.push(getDetailsRoute(item))"
+        @click="handleItemClick(item)"
         :class="[
           'flex-none relative snap-center md:snap-align-none cursor-pointer transform transition-all duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] group/card hover:z-[60]',
           isTop10 
@@ -161,6 +206,11 @@ const handleScroll = () => {
               : 'w-full h-full'
           ]"
         >
+          <!-- Sponsored Badge -->
+          <div v-if="item.isSponsored" class="absolute top-2 left-2 z-30 bg-amber-400 text-black font-black text-[9px] px-2 py-0.5 rounded shadow-lg flex items-center gap-1">
+            <span>✦</span> {{ item.match || 'SPONSORED' }}
+          </div>
+
           <!-- Standard Poster Image with Shimmer & Fade In -->
           <SkeletonImage 
             v-if="item.type !== 'language' && item.type !== 'genre'" 
@@ -196,17 +246,21 @@ const handleScroll = () => {
                 <button v-if="isTop10" @click.stop="router.push(getWatchRoute(item))" class="flex-none flex items-center justify-center bg-white text-black hover:bg-gray-200 rounded-full w-7 h-7 md:w-9 md:h-9 hover:scale-110 hover:shadow-[0_0_15px_rgba(255,255,255,0.4)] transition-all duration-300">
                   <svg class="w-3 h-3 md:w-4 md:h-4 ml-0.5" fill="currentColor" viewBox="0 0 20 20"><path d="M4 4l12 6-12 6V4z"></path></svg>
                 </button>
+                <button v-else-if="item.isSponsored" @click.stop="handleItemClick(item)" class="flex-1 flex items-center justify-center bg-amber-400 text-black hover:bg-amber-300 rounded px-2 py-1.5 md:px-0 md:py-2 font-black text-[10px] md:text-[13px] hover:scale-[1.05] shadow-lg transition-all duration-300">
+                  <svg class="w-3 h-3 md:w-4 md:h-4 mr-1" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                  {{ item.year || 'Learn More' }}
+                </button>
                 <button v-else @click.stop="router.push(getWatchRoute(item))" class="flex-1 flex items-center justify-center bg-white text-black hover:bg-gray-200 rounded px-2 py-1.5 md:px-0 md:py-2 font-black text-[10px] md:text-[13px] hover:scale-[1.05] hover:shadow-[0_0_15px_rgba(255,255,255,0.4)] transition-all duration-300">
                   <svg class="w-3 h-3 md:w-4 md:h-4 mr-1 md:mr-1.5" fill="currentColor" viewBox="0 0 20 20"><path d="M4 4l12 6-12 6V4z"></path></svg>
                   {{ isContinueWatching ? 'Resume' : 'Watch Now' }}
                 </button>
-                <button class="flex-none flex items-center justify-center bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/10 hover:border-white/30 text-white hover:scale-110 transition-all duration-300 shadow-[0_4px_10px_rgba(0,0,0,0.3)]" :class="isTop10 ? 'rounded-full w-7 h-7 md:w-9 md:h-9' : 'rounded p-1.5 md:p-2'">
+                <button v-if="!item.isSponsored" class="flex-none flex items-center justify-center bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/10 hover:border-white/30 text-white hover:scale-110 transition-all duration-300 shadow-[0_4px_10px_rgba(0,0,0,0.3)]" :class="isTop10 ? 'rounded-full w-7 h-7 md:w-9 md:h-9' : 'rounded p-1.5 md:p-2'">
                   <svg class="w-3 h-3 md:w-5 md:h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
                 </button>
               </div>
               <p class="text-white font-black text-xs md:text-sm line-clamp-1 tracking-wide">{{ item.title }}</p>
               <div class="flex items-center space-x-1.5 md:space-x-2 mt-1 md:mt-1.5 text-[8px] md:text-[10px] font-bold text-gray-300 uppercase tracking-wider">
-                <span class="text-green-400">{{ item.match || 'New' }}</span>
+                <span :class="item.isSponsored ? 'text-amber-400 font-extrabold' : 'text-green-400'">{{ item.match || 'New' }}</span>
                 <span class="w-1 h-1 rounded-full bg-gray-500"></span>
                 <span>{{ item.year || '2024' }}</span>
               </div>
