@@ -139,22 +139,25 @@ watch(selectedSeason, fetchEpisodes)
 
 <template>
   <div class="pb-20">
-    <div v-if="isLoading" class="flex justify-center items-center h-[55vh] md:h-[75vh]">
-      <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-white"></div>
-    </div>
+    <!-- Cinematic Details Skeleton while loading -->
+    <DetailsSkeleton v-if="isLoading" type="show" />
     
     <template v-else>
     <!-- Player / Cinematic Backdrop Section -->
     <div class="relative w-full h-[55vh] md:h-[75vh] bg-[#090a0f] flex items-center justify-center overflow-hidden group">
+      <!-- Backdrop Shimmer Layer -->
+      <div class="absolute inset-0 skeleton-shimmer z-0"></div>
+
       <img 
         :src="show.image" 
         :alt="show.title" 
-        class="absolute inset-0 w-full h-full object-cover opacity-50 md:opacity-60 transition-transform duration-[10000ms] ease-out scale-105 group-hover:scale-110"
+        class="absolute inset-0 w-full h-full object-cover opacity-50 md:opacity-60 transition-transform duration-[10000ms] ease-out scale-105 group-hover:scale-110 z-10"
+        @error="e => e.target.src='/assets/placeholder.png'"
       />
       
       <!-- Gradients -->
-      <div class="absolute inset-0 bg-gradient-to-t from-[#090a0f] via-[#090a0f]/40 to-transparent"></div>
-      <div class="absolute inset-0 bg-gradient-to-r from-[#090a0f] via-transparent to-transparent hidden md:block w-3/4"></div>
+      <div class="absolute inset-0 bg-gradient-to-t from-[#090a0f] via-[#090a0f]/40 to-transparent z-10"></div>
+      <div class="absolute inset-0 bg-gradient-to-r from-[#090a0f] via-transparent to-transparent hidden md:block w-3/4 z-10"></div>
 
       <!-- Play Button Overlay -->
       <div class="relative z-20 flex items-center justify-center group cursor-pointer" @click="router.push(`/watch-show/${show.slug || show.id}`)">
@@ -165,6 +168,7 @@ watch(selectedSeason, fetchEpisodes)
         </button>
       </div>
     </div>
+
 
     <!-- Show Metadata Section -->
     <div class="relative z-20 px-4 md:px-12 -mt-16 md:-mt-32 max-w-5xl">
@@ -237,18 +241,27 @@ watch(selectedSeason, fetchEpisodes)
         >
           <!-- Thumbnail -->
           <div class="relative w-full sm:w-48 md:w-60 aspect-video flex-shrink-0 rounded-lg overflow-hidden bg-gray-800">
-            <img :src="ep.image" :alt="ep.title" class="w-full h-full object-cover opacity-80 group-hover:scale-105 transition-transform duration-500" />
-            <div class="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors"></div>
-            <div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-              <div class="bg-black/50 backdrop-blur-md rounded-full p-2.5 border border-white/20 shadow-[0_0_20px_rgba(255,255,255,0.2)]">
-                <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20"><path d="M4 4l12 6-12 6V4z"></path></svg>
+            <SkeletonImage 
+              :src="ep.image" 
+              :alt="ep.title" 
+              aspect="video"
+              custom-class="w-full h-full"
+              img-class="w-full h-full object-cover opacity-80 group-hover:scale-105 transition-transform duration-500" 
+              rounded="rounded-none"
+            >
+              <div class="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors z-20"></div>
+              <div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 z-30">
+                <div class="bg-black/50 backdrop-blur-md rounded-full p-2.5 border border-white/20 shadow-[0_0_20px_rgba(255,255,255,0.2)]">
+                  <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20"><path d="M4 4l12 6-12 6V4z"></path></svg>
+                </div>
               </div>
-            </div>
-            <!-- Duration Badge -->
-            <span class="absolute bottom-2 right-2 bg-black/80 text-white text-[10px] md:text-xs font-bold px-1.5 py-0.5 rounded backdrop-blur-sm">
-              {{ ep.duration }}
-            </span>
+              <!-- Duration Badge -->
+              <span class="absolute bottom-2 right-2 bg-black/80 text-white text-[10px] md:text-xs font-bold px-1.5 py-0.5 rounded backdrop-blur-sm z-30">
+                {{ ep.duration }}
+              </span>
+            </SkeletonImage>
           </div>
+
           
           <!-- Info -->
           <div class="flex-1 flex flex-col justify-center py-1">

@@ -569,12 +569,20 @@ onUnmounted(() => {
         </div>
         <!-- Static Next Episode Visual if autoplay is disabled -->
         <div v-else class="relative w-40 h-24 md:w-56 md:h-32 mb-6 rounded-xl overflow-hidden border border-white/20 shadow-lg transition-transform duration-300">
-          <img :src="nextEpisode.image" :alt="nextEpisode.title" class="w-full h-full object-cover" />
-          <div class="absolute inset-0 bg-black/40 flex items-center justify-center">
-            <div class="bg-blue-500 text-white rounded-full p-3 shadow-md hover:scale-110 transition-transform">
-              <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path d="M4.516 3.848a.5.5 0 0 1 .504-.002l11 6.5a.5.5 0 0 1 0 .856l-11 6.5a.5.5 0 0 1-.76-.428V4.25a.5.5 0 0 1 .256-.402z"></path></svg>
+          <SkeletonImage 
+            :src="nextEpisode.image" 
+            :alt="nextEpisode.title" 
+            aspect="custom"
+            custom-class="w-full h-full"
+            img-class="w-full h-full object-cover" 
+            rounded="rounded-none"
+          >
+            <div class="absolute inset-0 bg-black/40 flex items-center justify-center z-20">
+              <div class="bg-blue-500 text-white rounded-full p-3 shadow-md hover:scale-110 transition-transform">
+                <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path d="M4.516 3.848a.5.5 0 0 1 .504-.002l11 6.5a.5.5 0 0 1 0 .856l-11 6.5a.5.5 0 0 1-.76-.428V4.25a.5.5 0 0 1 .256-.402z"></path></svg>
+              </div>
             </div>
-          </div>
+          </SkeletonImage>
         </div>
         
         <div class="text-xs md:text-sm font-black text-blue-500 uppercase tracking-widest mb-2">
@@ -583,23 +591,14 @@ onUnmounted(() => {
         <h2 class="text-2xl md:text-4xl font-black text-white mb-1.5 max-w-xl line-clamp-1 drop-shadow-lg">{{ nextEpisode.title }}</h2>
         <p class="text-gray-400 text-sm md:text-base font-semibold mb-8">Episode {{ nextEpisode.episodeNumber }} &bull; {{ nextEpisode.duration }}</p>
         
-        <div class="flex flex-col items-center gap-6">
-          <div class="flex items-center gap-4">
-            <button @click="cancelAutoplay" class="px-6 py-3 md:px-8 md:py-3.5 rounded-xl font-bold bg-white/10 hover:bg-white/20 text-white border border-white/10 hover:border-white/30 backdrop-blur-md transition-all hover:scale-105 shadow-md">
-              Cancel
-            </button>
-            <button @click="playNextEpisode" class="px-8 py-3 md:px-10 md:py-3.5 rounded-xl font-black bg-white text-black hover:bg-gray-200 transition-all hover:scale-105 shadow-[0_0_30px_rgba(255,255,255,0.3)] flex items-center">
-              Play Next <svg class="w-4 h-4 ml-2" fill="currentColor" viewBox="0 0 20 20"><path d="M4.516 3.848a.5.5 0 0 1 .504-.002l11 6.5a.5.5 0 0 1 0 .856l-11 6.5a.5.5 0 0 1-.76-.428V4.25a.5.5 0 0 1 .256-.402z"></path></svg>
-            </button>
-          </div>
-
-          <!-- Autoplay Toggle Switch inside overlay -->
-          <div class="flex items-center gap-3 cursor-pointer select-none text-gray-400 hover:text-white transition-colors" @click="toggleAutoplaySetting">
-            <div class="relative w-10 h-6 bg-white/15 rounded-full transition-colors duration-300" :class="autoplayEnabled ? '!bg-blue-600' : ''">
-              <div class="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform duration-300 transform shadow-md" :class="autoplayEnabled ? 'translate-x-4' : ''"></div>
-            </div>
-            <span class="text-xs font-black uppercase tracking-widest">Autoplay Next Episode</span>
-          </div>
+        <div class="flex items-center justify-center gap-4">
+          <button @click="cancelAutoplay" class="px-6 py-3 rounded-xl font-bold bg-white/10 hover:bg-white/20 text-white border border-white/10 hover:border-white/30 transition-all hover:scale-105 shadow-md">
+            Cancel
+          </button>
+          <button @click="playNextEpisode" class="px-8 py-3 rounded-xl font-black bg-white text-black hover:bg-gray-200 transition-all hover:scale-105 shadow-[0_0_30px_rgba(255,255,255,0.4)] flex items-center">
+            <svg class="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20"><path d="M4.516 3.848a.5.5 0 0 1 .504-.002l11 6.5a.5.5 0 0 1 0 .856l-11 6.5a.5.5 0 0 1-.76-.428V4.25a.5.5 0 0 1 .256-.402z"></path></svg>
+            Play Now
+          </button>
         </div>
       </div>
     </transition>
@@ -607,10 +606,12 @@ onUnmounted(() => {
     <!-- Season Finished / Recommendations Overlay (Premium Netflix-like Grid) -->
     <transition name="fade">
       <div v-if="showRecommendationsOverlay" class="absolute inset-0 z-[140] bg-black/90 backdrop-blur-xl flex flex-col items-center justify-center p-6 overflow-y-auto pointer-events-auto">
-        <div class="text-center max-w-4xl w-full">
-          <div class="bg-blue-500/10 border border-blue-500/30 px-4 py-1.5 rounded-full inline-block text-[10px] md:text-xs font-black text-blue-400 uppercase tracking-widest mb-4 shadow-[0_0_20px_rgba(59,130,246,0.15)]">Season Completed</div>
-          <h1 class="text-3xl md:text-5xl font-black text-white tracking-tight mb-3 drop-shadow-md">You've finished this season!</h1>
-          <p class="text-gray-400 text-sm md:text-base mb-10 max-w-xl mx-auto font-medium">Explore related movies and shows recommended just for you to stream next.</p>
+        <div class="text-center max-w-2xl px-4 animate-scale-up">
+          <div class="inline-flex items-center justify-center w-20 h-20 rounded-full bg-blue-500/20 text-blue-400 mb-6 border border-blue-500/30 shadow-[0_0_30px_rgba(59,130,246,0.3)]">
+            <svg class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg>
+          </div>
+          <h2 class="text-3xl md:text-5xl font-black text-white mb-3 tracking-tight">You've Completed The Season</h2>
+          <p class="text-gray-400 text-sm md:text-lg mb-8 max-w-md mx-auto">Explore more award-winning originals and blockbuster series right here on NIOX Play.</p>
           
           <!-- Recommendation Cards Grid -->
           <div class="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6 mb-10 text-left">
@@ -620,11 +621,19 @@ onUnmounted(() => {
               @click="router.push(rec.type === 'show' ? `/shows/details/${rec.id}` : `/movie/details/${rec.id}`)"
               class="aspect-[2/3] rounded-xl overflow-hidden cursor-pointer relative border border-white/5 bg-[#1a1c23]/40 hover:scale-105 hover:shadow-[0_15px_30px_rgba(0,0,0,0.8)] hover:z-50 transition-all duration-300 group"
             >
-              <img :src="rec.image" :alt="rec.title" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" @error="e => e.target.src='/assets/placeholder.png'" />
-              <div class="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity p-3 flex flex-col justify-end">
-                <span class="text-[9px] font-black text-blue-400 uppercase tracking-widest mb-0.5">{{ rec.type }}</span>
-                <h3 class="text-white font-bold text-xs md:text-sm line-clamp-2 drop-shadow-md">{{ rec.title }}</h3>
-              </div>
+              <SkeletonImage 
+                :src="rec.image" 
+                :alt="rec.title" 
+                aspect="poster"
+                custom-class="w-full h-full"
+                img-class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" 
+                rounded="rounded-none"
+              >
+                <div class="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity p-3 flex flex-col justify-end z-20">
+                  <span class="text-[9px] font-black text-blue-400 uppercase tracking-widest mb-0.5">{{ rec.type }}</span>
+                  <h3 class="text-white font-bold text-xs md:text-sm line-clamp-2 drop-shadow-md">{{ rec.title }}</h3>
+                </div>
+              </SkeletonImage>
             </div>
           </div>
           

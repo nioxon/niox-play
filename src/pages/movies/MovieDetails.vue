@@ -113,22 +113,25 @@ watch(() => route.params.id, () => {
 
 <template>
   <div class="pb-20">
-    <div v-if="isLoading" class="flex justify-center items-center h-[55vh] md:h-[75vh]">
-      <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-white"></div>
-    </div>
+    <!-- Cinematic Details Skeleton while loading -->
+    <DetailsSkeleton v-if="isLoading" type="movie" />
     
     <template v-else>
     <!-- Player / Cinematic Backdrop Section -->
     <div class="relative w-full h-[55vh] md:h-[75vh] bg-[#090a0f] flex items-center justify-center overflow-hidden group">
+      <!-- Backdrop Shimmer Layer -->
+      <div class="absolute inset-0 skeleton-shimmer z-0"></div>
+
       <img 
         :src="movie.image" 
         :alt="movie.title" 
-        class="absolute inset-0 w-full h-full object-cover opacity-50 md:opacity-60 transition-transform duration-[10000ms] ease-out scale-105 group-hover:scale-110"
+        class="absolute inset-0 w-full h-full object-cover opacity-50 md:opacity-60 transition-transform duration-[10000ms] ease-out scale-105 group-hover:scale-110 z-10"
+        @error="e => e.target.src='/assets/placeholder.png'"
       />
       
       <!-- Gradients -->
-      <div class="absolute inset-0 bg-gradient-to-t from-[#090a0f] via-[#090a0f]/40 to-transparent"></div>
-      <div class="absolute inset-0 bg-gradient-to-r from-[#090a0f] via-transparent to-transparent hidden md:block w-3/4"></div>
+      <div class="absolute inset-0 bg-gradient-to-t from-[#090a0f] via-[#090a0f]/40 to-transparent z-10"></div>
+      <div class="absolute inset-0 bg-gradient-to-r from-[#090a0f] via-transparent to-transparent hidden md:block w-3/4 z-10"></div>
 
       <!-- Play Button Overlay -->
       <div class="relative z-20 flex items-center justify-center group cursor-pointer" @click="router.push(`/watch-movie/${movie.slug || movie.id}`)">
@@ -184,11 +187,13 @@ watch(() => route.params.id, () => {
       <div class="flex flex-wrap gap-6 md:gap-8">
         <div v-for="person in [...directors, ...cast]" :key="person.id" class="flex flex-col items-center group w-20 md:w-24">
           <div class="w-16 h-16 md:w-20 md:h-20 rounded-full overflow-hidden border-2 border-white/10 group-hover:border-blue-400 transition-colors mb-3">
-            <img
+            <SkeletonImage
               :src="person.image"
               :alt="person.name"
-              class="w-full h-full object-cover bg-gray-800"
-              @error="e => e.target.src='/assets/placeholder.png'"
+              aspect="avatar"
+              custom-class="w-full h-full"
+              img-class="w-full h-full object-cover"
+              rounded="rounded-full"
             />
           </div>
           <span class="text-xs md:text-sm text-gray-300 text-center leading-tight group-hover:text-white transition-colors">{{ person.name }}</span>

@@ -5,8 +5,19 @@ import router from './routes/index'
 import axios from 'axios'
 import { useToast } from '@/store/useToast'
 import { initCapacitorApp } from '@/services/CapacitorService'
+import SkeletonImage from '@/components/ui/SkeletonImage.vue'
+import GridSkeleton from '@/components/ui/GridSkeleton.vue'
+import DetailsSkeleton from '@/components/ui/DetailsSkeleton.vue'
+import HeroBannerSkeleton from '@/components/home/HeroBannerSkeleton.vue'
 
 const app = createApp(App)
+
+// Globally register skeleton components
+app.component('SkeletonImage', SkeletonImage)
+app.component('GridSkeleton', GridSkeleton)
+app.component('DetailsSkeleton', DetailsSkeleton)
+app.component('HeroBannerSkeleton', HeroBannerSkeleton)
+
 
 // Global Axios Interceptor for Network Errors
 axios.interceptors.response.use(

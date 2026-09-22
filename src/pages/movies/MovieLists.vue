@@ -200,17 +200,27 @@ onUnmounted(() => {
           <span class="text-blue-500 mr-2">|</span> Top {{ activeFilter.name }} Movies
         </h2>
         
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 md:gap-6">
+        <!-- Grid Skeleton while loading initial filter results -->
+        <GridSkeleton v-if="isLoading" :count="12" type="poster" />
+
+        <div v-else class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 md:gap-6">
           <div 
             v-for="item in filteredGrid" 
             :key="item.id"
             @click="router.push(`/movie/details/${item.slug || item.id}`)"
-            class="relative aspect-[2/3] rounded-lg overflow-hidden cursor-pointer transform transition-all duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] group/card hover:scale-[1.10] hover:shadow-[0_20px_40px_rgba(0,0,0,0.8)] hover:z-50 bg-[#1a1c23] border border-white/5"
+            class="relative aspect-[2/3] rounded-xl overflow-hidden cursor-pointer transform transition-all duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] group/card hover:scale-[1.10] hover:shadow-[0_20px_40px_rgba(0,0,0,0.8)] hover:z-50 bg-[#1a1c23] border border-white/5"
           >
-            <img :src="item.image" :alt="item.title" @error="e => e.target.src='/assets/placeholder.png'" class="w-full h-full object-cover transition-transform duration-700 group-hover/card:scale-110" loading="lazy" />
+            <SkeletonImage 
+              :src="item.image" 
+              :alt="item.title" 
+              aspect="poster" 
+              custom-class="w-full h-full"
+              img-class="w-full h-full object-cover transition-transform duration-700 group-hover/card:scale-110" 
+              rounded="rounded-none"
+            />
             
             <!-- Hover Info Overlay -->
-            <div class="absolute inset-0 bg-gradient-to-t from-[#090a0f] via-[#090a0f]/60 to-transparent opacity-0 group-hover/card:opacity-100 transition-opacity duration-500 flex flex-col justify-end p-3 md:p-4">
+            <div class="absolute inset-0 bg-gradient-to-t from-[#090a0f] via-[#090a0f]/60 to-transparent opacity-0 group-hover/card:opacity-100 transition-opacity duration-500 flex flex-col justify-end p-3 md:p-4 z-20">
               <div class="translate-y-6 group-hover/card:translate-y-0 transition-transform duration-500 ease-[cubic-bezier(0.25,1,0.5,1)]">
                 
                 <div class="flex items-center space-x-2 mb-2 w-full">
@@ -234,11 +244,12 @@ onUnmounted(() => {
           </div>
         </div>
         
-        <!-- Infinite Scroll Spinner -->
-        <div v-if="isFetchingMore" class="flex justify-center py-10 w-full">
-          <div class="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-500"></div>
+        <!-- Infinite Scroll Skeletons -->
+        <div v-if="isFetchingMore" class="mt-6">
+          <GridSkeleton :count="6" type="poster" />
         </div>
       </div>
+
     </transition>
   </div>
 </template>

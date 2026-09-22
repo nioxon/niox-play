@@ -29,8 +29,13 @@ html, body {
   overscroll-behavior-y: none;
 }
 
-.fade-enter-active, .fade-leave-active { transition: opacity 0.5s ease; }
-.fade-enter-from, .fade-leave-to { opacity: 0; }
+/* Page and Element Transitions */
+.fade-enter-active, .fade-leave-active { 
+  transition: opacity 0.4s ease; 
+}
+.fade-enter-from, .fade-leave-to { 
+  opacity: 0; 
+}
 
 .slide-down-enter-active, .slide-down-leave-active,
 .slide-up-enter-active, .slide-up-leave-active {
@@ -67,64 +72,70 @@ html, body {
   margin-top: -75px;
 }
 
-.fade-enter-active, .fade-leave-active {
-  transition: opacity 0.5s ease;
-}
-.fade-enter-from, .fade-leave-to {
-  opacity: 0;
-}
+/* ==========================================================================
+   MOBILE-APP GRADE SKELETON SHIMMER SYSTEM (60FPS HARDWARE-ACCELERATED)
+   ========================================================================== */
 
-.slide-down-enter-active, .slide-down-leave-active,
-.slide-up-enter-active, .slide-up-leave-active {
-  transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.slide-down-enter-from, .slide-down-leave-to {
-  opacity: 0;
-  transform: translateY(-100%);
-}
-.slide-up-enter-from, .slide-up-leave-to {
-  opacity: 0;
-  transform: translateY(100%);
-}
-
-.pop-enter-active { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
-.pop-leave-active { transition: all 0.3s ease-in; }
-.pop-enter-from {
-  opacity: 0;
-  transform: scale(0.5);
-}
-.pop-leave-to {
-  opacity: 0;
-  transform: scale(1.5);
-}
-
-@keyframes ripple-effect {
-  to {
-    transform: scale(4);
-    opacity: 0;
+@keyframes skeleton-shimmer {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(100%, 0, 0);
   }
 }
-.animate-ripple {
-  transform: scale(0);
-  animation: ripple-effect 0.4s linear;
+
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: #151821;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.skeleton-shimmer::after {
+  content: "";
   position: absolute;
-  border-radius: 50%;
-  width: 150px;
-  height: 150px;
-  margin-left: -75px;
-  margin-top: -75px;
+  inset: 0;
+  transform: translate3d(-100%, 0, 0);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.06) 35%,
+    rgba(255, 255, 255, 0.12) 50%,
+    rgba(255, 255, 255, 0.06) 65%,
+    transparent 100%
+  );
+  animation: skeleton-shimmer 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  pointer-events: none;
+  z-index: 1;
 }
 
-
-.slide-up-enter-active,
-.slide-up-leave-active,
-.slide-down-enter-active,
-.slide-down-leave-active {
-  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+.skeleton-card {
+  position: relative;
+  overflow: hidden;
+  background: #141720;
+  border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
-.slide-up-enter-from { transform: translateY(100%); }
-.slide-up-leave-to { transform: translateY(-100%); }
+.skeleton-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translate3d(-100%, 0, 0);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.05) 30%,
+    rgba(255, 255, 255, 0.11) 50%,
+    rgba(255, 255, 255, 0.05) 70%,
+    transparent 100%
+  );
+  animation: skeleton-shimmer 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  pointer-events: none;
+  z-index: 1;
+}
 
-.slide-down-enter-from { transform: translateY(-100%); }
-.slide-down-leave-to { transform: translateY(100%); }
+.image-fade-in {
+  transition: opacity 0.45s cubic-bezier(0.4, 0, 0.2, 1), transform 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+}
+

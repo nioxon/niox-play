@@ -174,9 +174,7 @@ onUnmounted(() => {
     <!-- Grid View - Vertical 9:16 Aspect Ratio Cards -->
     <div class="px-4 md:px-12">
       <!-- Loading Skeletons -->
-      <div v-if="isLoading" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 md:gap-6">
-        <div v-for="n in 12" :key="n" class="w-full aspect-[9/16] rounded-xl bg-[#1a1c23] animate-pulse border border-white/5"></div>
-      </div>
+      <GridSkeleton v-if="isLoading" :count="12" type="shorts" />
 
       <!-- Content Grid -->
       <transition name="fade">
@@ -187,18 +185,25 @@ onUnmounted(() => {
             @click="router.push(`/masala/details/${item.id}`)"
             class="relative aspect-[9/16] rounded-xl overflow-hidden cursor-pointer transform transition-all duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] group/card hover:scale-[1.05] hover:shadow-[0_20px_40px_rgba(249,115,22,0.3)] hover:z-50 bg-[#1a1c23] border border-white/5"
           >
-            <!-- Image with slight zoom on hover -->
-            <img :src="item.image" :alt="item.title" @error="e => e.target.src='/assets/placeholder.png'" class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover/card:scale-110" loading="lazy" />
+            <!-- Image with Skeleton Shimmer -->
+            <SkeletonImage 
+              :src="item.image" 
+              :alt="item.title" 
+              aspect="shorts"
+              custom-class="w-full h-full"
+              img-class="w-full h-full object-cover transition-transform duration-700 group-hover/card:scale-110" 
+              rounded="rounded-none"
+            />
             
             <!-- Top Gradient Overlay (for the flame icon) -->
-            <div class="absolute top-0 w-full h-24 bg-gradient-to-b from-[#090a0f]/80 to-transparent"></div>
+            <div class="absolute top-0 w-full h-24 bg-gradient-to-b from-[#090a0f]/80 to-transparent z-10"></div>
             
-            <div class="absolute top-3 right-3 bg-black/50 backdrop-blur-md rounded-full p-1.5 border border-orange-500/30">
+            <div class="absolute top-3 right-3 bg-black/50 backdrop-blur-md rounded-full p-1.5 border border-orange-500/30 z-20">
               <svg class="w-3.5 h-3.5 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9.879 16.121A3 3 0 1012.015 11L11 14H9c0 .768.293 1.536.879 2.121z"></path></svg>
             </div>
             
             <!-- Bottom Gradient Overlay -->
-            <div class="absolute inset-0 bg-gradient-to-t from-[#090a0f] via-[#090a0f]/40 to-transparent opacity-80 group-hover/card:opacity-100 transition-opacity duration-500 flex flex-col justify-end p-4">
+            <div class="absolute inset-0 bg-gradient-to-t from-[#090a0f] via-[#090a0f]/40 to-transparent opacity-80 group-hover/card:opacity-100 transition-opacity duration-500 flex flex-col justify-end p-4 z-20">
               <div class="translate-y-3 group-hover/card:translate-y-0 transition-transform duration-500 ease-[cubic-bezier(0.25,1,0.5,1)]">
                 <h3 class="text-white font-black text-sm md:text-base line-clamp-2 leading-snug drop-shadow-md">{{ item.title }}</h3>
                 <p class="text-gray-300 text-xs mt-1.5 font-medium">{{ item.views }} Views</p>
@@ -206,7 +211,7 @@ onUnmounted(() => {
             </div>
 
             <!-- Play Overlay (Appears on Hover, Centered) -->
-            <div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover/card:opacity-100 transition-opacity duration-300 pointer-events-none">
+            <div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover/card:opacity-100 transition-opacity duration-300 pointer-events-none z-30">
                <div class="bg-gradient-to-br from-orange-500 to-red-600 backdrop-blur-xl rounded-full p-4 shadow-[0_0_30px_rgba(249,115,22,0.8)] text-white transform scale-90 group-hover/card:scale-100 transition-transform duration-300">
                  <svg class="w-6 h-6 md:w-8 md:h-8 pl-1" fill="currentColor" viewBox="0 0 20 20"><path d="M4 4l12 6-12 6V4z"></path></svg>
                </div>
@@ -215,11 +220,12 @@ onUnmounted(() => {
         </div>
       </transition>
       
-      <!-- Infinite Scroll Spinner -->
-      <div v-if="isFetchingMore" class="flex justify-center py-10 w-full">
-        <div class="animate-spin rounded-full h-10 w-10 border-b-2 border-orange-500"></div>
+      <!-- Infinite Scroll Skeletons -->
+      <div v-if="isFetchingMore" class="mt-6">
+        <GridSkeleton :count="6" type="shorts" />
       </div>
     </div>
+
   </div>
 </template>
 

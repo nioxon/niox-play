@@ -183,19 +183,30 @@ onMounted(async () => {
 
 <template>
   <!-- Pass dynamic slider data to HeroBanner -->
-  <HeroBanner v-if="sliderData.length > 0 || isLoading" :bannerData="sliderData" :loading="isLoading" />
+  <HeroBanner :bannerData="sliderData" :loading="isLoading" />
   
   <!-- Content Rows Section -->
   <div class="px-4 md:px-8 pb-12 space-y-8 md:space-y-12 -mt-6 md:-mt-10 lg:-mt-12 relative z-20">
-    <!-- Dynamically loop through available home API sections -->
-    <ContentRow 
-      v-for="(section, index) in homeSections" 
-      :key="section.id" 
-      :title="section.title" 
-      :items="section.items" 
-      :is-top10="section.title && (section.title.toLowerCase().includes('top 10') || section.title.toLowerCase().includes('latest'))"
-      :is-continue-watching="section.title && section.title.toLowerCase().includes('recently')"
-      :loading="isLoading" 
-    />
+    <!-- Initial Loading State: Render 4 Mobile-App Skeleton Content Rows -->
+    <template v-if="isLoading">
+      <ContentRow title="Trending Now" :items="[]" :loading="true" />
+      <ContentRow title="Top 10 Blockbusters" :items="[]" :loading="true" :is-top10="true" />
+      <ContentRow title="Popular TV Shows" :items="[]" :loading="true" />
+      <ContentRow title="Trending Masala Shorts" :items="[]" :loading="true" />
+    </template>
+
+    <!-- Loaded Home API Sections -->
+    <template v-else>
+      <ContentRow 
+        v-for="(section, index) in homeSections" 
+        :key="section.id" 
+        :title="section.title" 
+        :items="section.items" 
+        :is-top10="section.title && (section.title.toLowerCase().includes('top 10') || section.title.toLowerCase().includes('latest'))"
+        :is-continue-watching="section.title && section.title.toLowerCase().includes('recently')"
+        :loading="false" 
+      />
+    </template>
   </div>
 </template>
+

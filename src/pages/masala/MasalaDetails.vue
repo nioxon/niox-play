@@ -111,10 +111,8 @@ watch(selectedSeason, fetchEpisodes)
 <template>
   <div class="pb-20 pt-24 md:pt-32 px-4 md:px-12 max-w-[1600px] mx-auto relative z-10">
 
-    <!-- Loading Spinner -->
-    <div v-if="isLoading" class="flex justify-center items-center h-[50vh]">
-      <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-500"></div>
-    </div>
+    <!-- Loading Skeleton -->
+    <DetailsSkeleton v-if="isLoading" type="masala" />
 
     <template v-else>
     
@@ -132,20 +130,29 @@ watch(selectedSeason, fetchEpisodes)
       <!-- Vertical Poster (9:16 Aspect Ratio) -->
       <div class="relative w-[280px] sm:w-[320px] md:w-[380px] flex-shrink-0 rounded-2xl overflow-hidden shadow-[0_0_50px_rgba(249,115,22,0.3)] group border border-white/10 bg-[#1a1c23]">
         <div class="aspect-[9/16] relative">
-          <img :src="masala.image" :alt="masala.title" @error="e => e.target.src='/assets/placeholder.png'" class="absolute inset-0 w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-700" />
-          <!-- Top Gradient for Header Visibility -->
-          <div class="absolute top-0 inset-x-0 h-24 bg-gradient-to-b from-black/60 to-transparent"></div>
-          <!-- Bottom Gradient -->
-          <div class="absolute bottom-0 inset-x-0 h-32 bg-gradient-to-t from-black/80 to-transparent"></div>
+          <SkeletonImage 
+            :src="masala.image" 
+            :alt="masala.title" 
+            aspect="shorts"
+            custom-class="w-full h-full"
+            img-class="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-700" 
+            rounded="rounded-none"
+          >
+            <!-- Top Gradient for Header Visibility -->
+            <div class="absolute top-0 inset-x-0 h-24 bg-gradient-to-b from-black/60 to-transparent z-10"></div>
+            <!-- Bottom Gradient -->
+            <div class="absolute bottom-0 inset-x-0 h-32 bg-gradient-to-t from-black/80 to-transparent z-10"></div>
+          </SkeletonImage>
         </div>
         
         <!-- Play Overlay -->
-        <div class="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center cursor-pointer" @click="episodes.length > 0 ? router.push(`/masala-show/${masala.id}?episode=${episodes[0].id}&season=${selectedSeason}`) : router.push(`/masala-show/${masala.id}`)">
+        <div class="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center cursor-pointer z-30" @click="episodes.length > 0 ? router.push(`/masala-show/${masala.id}?episode=${episodes[0].id}&season=${selectedSeason}`) : router.push(`/masala-show/${masala.id}`)">
           <div class="bg-gradient-to-br from-orange-500 to-red-600 backdrop-blur-xl rounded-full p-5 md:p-6 shadow-[0_0_30px_rgba(249,115,22,0.8)] text-white hover:scale-110 transition-transform">
              <svg class="w-10 h-10 md:w-12 md:h-12 ml-1" fill="currentColor" viewBox="0 0 20 20"><path d="M4 4l12 6-12 6V4z"></path></svg>
            </div>
         </div>
       </div>
+
 
       <!-- Metadata -->
       <div class="flex-1 mt-4 md:mt-10 text-center md:text-left">
@@ -225,15 +232,24 @@ watch(selectedSeason, fetchEpisodes)
         >
           <!-- Thumbnail -->
           <div class="relative w-full aspect-video flex-shrink-0 rounded-lg overflow-hidden bg-gray-800">
-            <img :src="ep.image" :alt="ep.title" class="w-full h-full object-cover opacity-80 group-hover:scale-105 transition-transform duration-500" />
-            <div class="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors"></div>
-            <div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-              <div class="bg-gradient-to-br from-orange-500 to-red-600 backdrop-blur-md rounded-full p-2.5 border border-white/20 shadow-[0_0_20px_rgba(249,115,22,0.6)]">
-                <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20"><path d="M4 4l12 6-12 6V4z"></path></svg>
+            <SkeletonImage 
+              :src="ep.image" 
+              :alt="ep.title" 
+              aspect="video"
+              custom-class="w-full h-full"
+              img-class="w-full h-full object-cover opacity-80 group-hover:scale-105 transition-transform duration-500" 
+              rounded="rounded-none"
+            >
+              <div class="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors z-20"></div>
+              <div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 z-30">
+                <div class="bg-gradient-to-br from-orange-500 to-red-600 backdrop-blur-md rounded-full p-2.5 border border-white/20 shadow-[0_0_20px_rgba(249,115,22,0.6)]">
+                  <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20"><path d="M4 4l12 6-12 6V4z"></path></svg>
+                </div>
               </div>
-            </div>
-            <span class="absolute bottom-2 right-2 bg-black/80 text-white text-[10px] md:text-xs font-bold px-1.5 py-0.5 rounded backdrop-blur-sm">{{ ep.duration }}</span>
+              <span class="absolute bottom-2 right-2 bg-black/80 text-white text-[10px] md:text-xs font-bold px-1.5 py-0.5 rounded backdrop-blur-sm z-30">{{ ep.duration }}</span>
+            </SkeletonImage>
           </div>
+
           
           <!-- Info -->
           <div class="flex-1 flex flex-col justify-center">

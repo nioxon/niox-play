@@ -139,7 +139,11 @@ onUnmounted(() => {
 </script>
 
 <template>
+  <!-- Skeleton Banner during loading or if data not yet loaded -->
+  <HeroBannerSkeleton v-if="loading || bannerData.length === 0" />
+
   <div 
+    v-else
     class="relative w-full h-[65vh] md:h-[80vh] lg:h-[85vh] flex items-end md:items-center pb-24 md:pb-20 overflow-hidden group/hero"
     @touchstart="handleTouchStart"
     @touchend="handleTouchEnd"
@@ -153,11 +157,12 @@ onUnmounted(() => {
       <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"></path></svg>
     </button>
 
-    
-
     <!-- Background Image -->
     <div class="absolute inset-0 bg-[#090a0f]">
-      <div class="absolute inset-0 transition-opacity duration-500 ease-in-out" :class="isVisible ? 'opacity-100' : 'opacity-0'">
+      <!-- Shimmer layer behind banner while loading/fading -->
+      <div class="absolute inset-0 skeleton-shimmer z-0"></div>
+      
+      <div class="absolute inset-0 transition-opacity duration-700 ease-in-out z-10" :class="isVisible ? 'opacity-100' : 'opacity-0'">
         <!-- Poster Thumbnail -->
         <img 
           :key="'img-' + currentShow.id"
@@ -165,13 +170,15 @@ onUnmounted(() => {
           :alt="currentShow.title" 
           class="absolute inset-0 w-full h-full object-cover object-top transform transition-all duration-[15000ms] ease-out" 
           :class="[isVisible ? 'scale-105 opacity-90' : 'scale-100 opacity-0']" 
+          @error="e => e.target.src='/assets/placeholder.png'"
         />
       </div>
       <!-- Gradients for blending -->
-      <div class="absolute inset-0 bg-gradient-to-r from-[#090a0f] via-[#090a0f]/70 to-transparent hidden md:block w-3/4"></div>
-      <div class="absolute inset-0 bg-gradient-to-t from-[#090a0f] via-[#090a0f]/30 to-transparent"></div>
-      <div class="absolute bottom-0 w-full h-48 md:h-64 bg-gradient-to-t from-[#090a0f] via-[#090a0f]/95 to-transparent"></div>
+      <div class="absolute inset-0 bg-gradient-to-r from-[#090a0f] via-[#090a0f]/70 to-transparent hidden md:block w-3/4 z-10"></div>
+      <div class="absolute inset-0 bg-gradient-to-t from-[#090a0f] via-[#090a0f]/30 to-transparent z-10"></div>
+      <div class="absolute bottom-0 w-full h-48 md:h-64 bg-gradient-to-t from-[#090a0f] via-[#090a0f]/95 to-transparent z-10"></div>
     </div>
+
 
     <!-- Content -->
     <div class="relative z-10 px-4 md:px-12 w-full max-w-3xl md:mt-20 flex flex-col items-center md:items-start text-center md:text-left">

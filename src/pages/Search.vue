@@ -103,8 +103,8 @@ const navigateToItem = (item) => {
     </div>
 
     <!-- Search Results Grid -->
-    <div v-if="isLoading" class="flex justify-center items-center py-20">
-      <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500"></div>
+    <div v-if="isLoading" class="py-6">
+      <GridSkeleton :count="12" type="poster" />
     </div>
 
     <div v-else-if="hasSearched && searchResults.length === 0" class="text-center py-20">
@@ -116,12 +116,19 @@ const navigateToItem = (item) => {
         v-for="item in searchResults" 
         :key="item.id"
         @click="navigateToItem(item)"
-        class="relative aspect-[2/3] rounded-lg overflow-hidden cursor-pointer transform transition-all duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] group/card hover:scale-[1.10] hover:shadow-[0_20px_40px_rgba(0,0,0,0.8)] hover:z-50 bg-[#1a1c23] border border-white/5"
+        class="relative aspect-[2/3] rounded-xl overflow-hidden cursor-pointer transform transition-all duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] group/card hover:scale-[1.10] hover:shadow-[0_20px_40px_rgba(0,0,0,0.8)] hover:z-50 bg-[#1a1c23] border border-white/5"
       >
-        <img :src="item.image" :alt="item.title" @error="e => e.target.src='/assets/placeholder.png'" class="w-full h-full object-cover transition-transform duration-700 group-hover/card:scale-110" loading="lazy" />
+        <SkeletonImage 
+          :src="item.image" 
+          :alt="item.title" 
+          aspect="poster" 
+          custom-class="w-full h-full"
+          img-class="w-full h-full object-cover transition-transform duration-700 group-hover/card:scale-110" 
+          rounded="rounded-none"
+        />
         
         <!-- Hover Info Overlay -->
-        <div class="absolute inset-0 bg-gradient-to-t from-[#090a0f] via-[#090a0f]/60 to-transparent opacity-0 group-hover/card:opacity-100 transition-opacity duration-500 flex flex-col justify-end p-3 md:p-4">
+        <div class="absolute inset-0 bg-gradient-to-t from-[#090a0f] via-[#090a0f]/60 to-transparent opacity-0 group-hover/card:opacity-100 transition-opacity duration-500 flex flex-col justify-end p-3 md:p-4 z-20">
           <div class="translate-y-6 group-hover/card:translate-y-0 transition-transform duration-500 ease-[cubic-bezier(0.25,1,0.5,1)]">
             <p class="text-white font-black text-xs md:text-sm line-clamp-1 tracking-wide drop-shadow-md">{{ item.title }}</p>
             <div class="flex items-center space-x-1.5 md:space-x-2 mt-1 md:mt-1.5 text-[9px] md:text-[11px] font-bold text-gray-300 uppercase tracking-wider">
@@ -133,6 +140,7 @@ const navigateToItem = (item) => {
         </div>
       </div>
     </div>
+
 
   </div>
 </template>

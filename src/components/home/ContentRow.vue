@@ -118,11 +118,11 @@ const handleScroll = () => {
           isTop10 
             ? 'w-32 md:w-48 lg:w-56 xl:w-64 h-32 md:h-48 lg:h-56 xl:h-64 mt-4 md:mt-6 lg:mt-8 flex items-end justify-end'
             : isContinueWatching 
-              ? 'w-60 md:w-72 lg:w-80 aspect-video rounded-xl bg-[#1a1c23] animate-pulse border border-white/5'
-              : 'w-32 md:w-40 lg:w-48 xl:w-52 aspect-[2/3] rounded-xl bg-[#1a1c23] animate-pulse border border-white/5'
+              ? 'w-60 md:w-72 lg:w-80 aspect-video rounded-xl skeleton-card'
+              : 'w-32 md:w-40 lg:w-48 xl:w-52 aspect-[2/3] rounded-xl skeleton-card'
         ]"
       >
-        <div v-if="isTop10" class="w-[65%] aspect-[3/4] rounded-xl bg-[#1a1c23] animate-pulse border border-white/5"></div>
+        <div v-if="isTop10" class="w-[65%] aspect-[3/4] rounded-xl skeleton-card"></div>
       </div>
     </div>
 
@@ -161,13 +161,28 @@ const handleScroll = () => {
               : 'w-full h-full'
           ]"
         >
-          <!-- Standard Poster Image -->
-          <img v-if="item.type !== 'language' && item.type !== 'genre'" :src="item.image" :alt="item.title" :class="['w-full h-full object-cover transition-transform duration-500', !isTop10 && 'group-hover/card:scale-105']" loading="lazy" @error="e => e.target.src='/assets/placeholder.png'" />
+          <!-- Standard Poster Image with Shimmer & Fade In -->
+          <SkeletonImage 
+            v-if="item.type !== 'language' && item.type !== 'genre'" 
+            :src="item.image" 
+            :alt="item.title" 
+            :aspect="isContinueWatching ? 'video' : 'custom'"
+            custom-class="w-full h-full"
+            :img-class="['w-full h-full object-cover transition-transform duration-500', !isTop10 && 'group-hover/card:scale-105']" 
+            rounded="rounded-none"
+          />
           
           <!-- Category Card Image & Text (Language/Genre) -->
           <template v-else>
-            <img :src="item.image" :alt="item.title" class="absolute inset-0 w-full h-full object-cover opacity-40 transition-transform duration-700 group-hover/card:scale-110 group-hover/card:opacity-30" loading="lazy" @error="e => e.target.src='/assets/placeholder.png'" />
-            <div class="absolute inset-0 flex flex-col items-center justify-center p-4 text-center bg-gradient-to-t from-[#090a0f]/80 via-transparent to-[#090a0f]/40">
+            <SkeletonImage 
+              :src="item.image" 
+              :alt="item.title" 
+              aspect="custom"
+              custom-class="absolute inset-0 w-full h-full"
+              img-class="w-full h-full object-cover opacity-40 transition-transform duration-700 group-hover/card:scale-110 group-hover/card:opacity-30" 
+              rounded="rounded-none"
+            />
+            <div class="absolute inset-0 flex flex-col items-center justify-center p-4 text-center bg-gradient-to-t from-[#090a0f]/80 via-transparent to-[#090a0f]/40 z-10">
               <h3 class="text-white font-black text-lg md:text-xl lg:text-2xl drop-shadow-[0_4px_8px_rgba(0,0,0,0.9)] tracking-wide group-hover/card:text-blue-400 transition-colors">{{ item.title }}</h3>
               <p class="text-gray-300 text-[10px] md:text-xs font-bold uppercase tracking-widest mt-2 opacity-0 group-hover/card:opacity-100 transition-all transform translate-y-2 group-hover/card:translate-y-0">Explore</p>
             </div>

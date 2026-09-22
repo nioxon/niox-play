@@ -36,12 +36,21 @@ defineEmits(['update:isOpen', 'select-episode'])
           >
             <!-- Thumbnail -->
             <div class="relative w-32 h-20 flex-shrink-0 rounded-lg overflow-hidden bg-gray-800">
-              <img :src="ep.image" :alt="ep.title" class="w-full h-full object-cover opacity-80 group-hover:scale-110 transition-transform duration-500" />
-              <div class="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity" :class="currentEpisodeId === ep.id ? '!opacity-100' : ''">
-                <svg v-if="currentEpisodeId !== ep.id" class="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 20 20"><path d="M4 4l12 6-12 6V4z"></path></svg>
-                <span v-else class="text-blue-500 font-bold text-xs uppercase tracking-wider drop-shadow-md">Playing</span>
-              </div>
+              <SkeletonImage 
+                :src="ep.image" 
+                :alt="ep.title" 
+                aspect="video"
+                custom-class="w-full h-full"
+                img-class="w-full h-full object-cover opacity-80 group-hover:scale-110 transition-transform duration-500" 
+                rounded="rounded-none"
+              >
+                <div class="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity z-20" :class="currentEpisodeId === ep.id ? '!opacity-100' : ''">
+                  <svg v-if="currentEpisodeId !== ep.id" class="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 20 20"><path d="M4 4l12 6-12 6V4z"></path></svg>
+                  <span v-else class="text-blue-500 font-bold text-xs uppercase tracking-wider drop-shadow-md">Playing</span>
+                </div>
+              </SkeletonImage>
             </div>
+
             
             <!-- Details -->
             <div class="flex-1 flex flex-col justify-center">
