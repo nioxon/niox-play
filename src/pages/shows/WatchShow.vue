@@ -219,6 +219,18 @@ const playEpisode = (ep) => {
     query: { episode: epSlugOrId, season: seasonSlug } 
   })
   
+  if (show.value.id) localStorage.setItem('niox_current_content_id', String(show.value.id))
+  if (show.value.title) localStorage.setItem('niox_current_content_title', String(show.value.title))
+  localStorage.setItem('niox_current_content_type', 'series')
+
+  ContentService.recordStreamView({
+    content_id: show.value.id,
+    title: show.value.title,
+    slug: show.value.slug,
+    type: 'series',
+    watch_seconds: 1
+  })
+  
   if (ep.videoUrl) {
     loadVideoSource(ep.videoUrl)
   } else {

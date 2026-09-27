@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import Hls from 'hls.js'
 import { useAdsEngine } from '@/store/adsEngine'
 import MovieService from '@/services/movie.service'
+import ContentService from '@/services/ContentService'
 import { useAuth } from '@/store/useAuth'
 
 const route = useRoute()
@@ -110,6 +111,20 @@ const fetchMovieAndPlay = async () => {
       title: data.movie_title,
       video_url: data.video_url
     }
+
+    // Set storage context so ads engine & telemetry know the active content
+    if (movie.value.id) localStorage.setItem('niox_current_content_id', String(movie.value.id))
+    if (movie.value.title) localStorage.setItem('niox_current_content_title', String(movie.value.title))
+    localStorage.setItem('niox_current_content_type', 'movie')
+
+    // 🎬 Register stream view with Master Core API for views and profit sharing
+    ContentService.recordStreamView({
+      content_id: movie.value.id,
+      title: movie.value.title,
+      slug: movie.value.slug,
+      type: 'movie',
+      watch_seconds: 1
+    })
 
     if (movie.value.slug && String(route.params.id) !== String(movie.value.slug)) {
       router.replace(`/watch-movie/${movie.value.slug}`)
@@ -225,6 +240,8 @@ const formatTime = (timeInSeconds) => {
   return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`
 }
 
+let lastRecordedSeconds = 0
+
 const onTimeUpdate = () => {
   const video = videoRef.value
   if (!video) return
@@ -234,6 +251,20 @@ const onTimeUpdate = () => {
   progress.value = (video.currentTime / video.duration) * 100
   currentTime.value = formatTime(video.currentTime)
   totalTime.value = formatTime(video.duration || 0)
+
+  // Periodically report watch duration every 60s
+  if (video.currentTime - lastRecordedSeconds >= 60) {
+    lastRecordedSeconds = video.currentTime
+    if (movie.value.id || movie.value.title) {
+      ContentService.recordStreamView({
+        content_id: movie.value.id,
+        title: movie.value.title,
+        slug: movie.value.slug,
+        type: 'movie',
+        watch_seconds: 60
+      })
+    }
+  }
 }
 
 const seek = (event) => {
@@ -286,17 +317,17 @@ const handleKeydown = (e) => {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
   wakeControls()
   window.addEventListener('keydown', handleKeydown)
-  
-  // Start Pre-roll Ad immediately
-  startAd()
-  
-  // Fetch actual movie URL and start playback
-  fetchMovieAndPlay()
   document.addEventListener('fullscreenchange', handleFullscreenChange)
   document.addEventListener('webkitfullscreenchange', handleFullscreenChange)
+  
+  // Fetch actual movie URL and set context for ad engine and telemetry
+  await fetchMovieAndPlay()
+
+  // Start Pre-roll Ad with full content context
+  startAd()
 })
 
 onUnmounted(() => {

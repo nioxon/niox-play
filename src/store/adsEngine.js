@@ -1,4 +1,5 @@
 import { ref, nextTick } from 'vue'
+import axios from 'axios'
 import { postNioxData } from './api'
 import { useWallet } from './useWallet'
 
@@ -80,7 +81,21 @@ export function useAdsEngine(adType, options = {}) {
         played_at: new Date().toISOString()
       };
 
-      // Send to both ad_track and fallback endpoints
+      // 1. Send directly to Master Core API for Creator Profit Sharing & Wallet Earnings
+      try {
+        const masterApiBase = typeof window !== 'undefined' && (
+          window.location.hostname === 'nioxplay.com' ||
+          window.location.hostname.endsWith('.nioxplay.com') ||
+          window.location.hostname.endsWith('.nioxon.cloud') ||
+          window.location.hostname.endsWith('.nioxon.ink')
+        )
+          ? 'https://master-api.nioxon.cloud/api/v1'
+          : (import.meta.env.VITE_NIOX_API_URL || 'https://master-api.nioxon.cloud/api/v1');
+
+        axios.post(`${masterApiBase}/ads/track`, payload).catch(() => {});
+      } catch (err) {}
+
+      // 2. Send to both local ad_track and fallback endpoints
       await postNioxData('/ad_track', payload).catch(() => {
         if (event === 'impression') {
           return postNioxData('/ad_impression', payload);

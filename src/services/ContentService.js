@@ -1,4 +1,17 @@
+import axios from 'axios';
 import { postNioxData } from '@/store/api';
+
+const getMasterApiBase = () => {
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname.toLowerCase();
+    if (host.includes('nioxplay.com') || host.includes('nioxon.cloud') || host.includes('nioxon.ink')) {
+      return 'https://master-api.nioxon.cloud/api/v1';
+    }
+  }
+  const envUrl = import.meta.env.VITE_NIOX_API_URL;
+  if (envUrl) return envUrl.replace(/\/+$/, '');
+  return 'https://master-api.nioxon.cloud/api/v1';
+};
 
 export default {
   getHome(page = 1) {
@@ -51,5 +64,21 @@ export default {
   },
   getGenres() {
     return postNioxData('/genres');
+  },
+
+  /**
+   * 🎬 Real-time content view recording to Master Cloud API
+   * Syncs views, watch duration, and creator yield directly to Admin & Creator panels
+   */
+  recordStreamView(payload = {}) {
+    try {
+      const masterUrl = `${getMasterApiBase()}/content/view`;
+      axios.post(masterUrl, payload).catch((err) => {
+        console.warn('Master stream view tracking buffered:', err?.message);
+      });
+    } catch (e) {}
+
+    // Fallback to local/OTT endpoint
+    return postNioxData('/content/view', payload).catch(() => {});
   }
 };

@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import Hls from 'hls.js'
 import { useAdsEngine } from '@/store/adsEngine'
 import MasalaService from '@/services/masala.service'
+import ContentService from '@/services/ContentService'
 import { useAuth } from '@/store/useAuth'
 
 const route = useRoute()
@@ -246,6 +247,18 @@ const playCurrentVideo = () => {
     }, { once: true })
     video.addEventListener('error', () => isVideoBuffering.value = false, { once: true })
   }
+
+  // Set telemetry context and record stream view for monetization
+  if (currentShort.value?.id) localStorage.setItem('niox_current_content_id', String(currentShort.value.id))
+  if (currentShort.value?.title) localStorage.setItem('niox_current_content_title', String(currentShort.value.title))
+  localStorage.setItem('niox_current_content_type', 'masala')
+
+  ContentService.recordStreamView({
+    content_id: currentShort.value?.id,
+    title: currentShort.value?.title,
+    type: 'masala',
+    watch_seconds: 1
+  })
 }
 
 const nextShort = () => {
