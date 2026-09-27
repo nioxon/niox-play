@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "477194076280",
+    "project_id": "nioxon",
+    "storage_bucket": "nioxon.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:477194076280:android:60470ca3509cb7b05eed8d",
+        "android_client_info": {
+          "package_name": "com.nioxon.nioxplay"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB7ftItDosJk1vree3HKKgYp8JZiXYqV7g"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
