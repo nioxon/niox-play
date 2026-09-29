@@ -37,6 +37,7 @@ let actionTimeout = null
 // Initialize Ads Engine
 const { 
   isAdPlaying, 
+  isAdLoading,
   adSkipCountdown, 
   adVideoRef, 
   currentAd, 
@@ -362,11 +363,21 @@ onUnmounted(() => {
       @ended="isPlaying = false" 
     ></video>
     
+    <!-- Ad Pre-Roll Loading Screen (Zero Placeholder, Solid Cinema Dark) -->
+    <transition name="fade">
+      <div v-if="isAdLoading" class="absolute inset-0 z-[150] bg-black flex flex-col items-center justify-center pointer-events-auto">
+        <div class="relative w-12 h-12 md:w-16 md:h-16">
+          <div class="absolute inset-0 rounded-full border-4 border-amber-500/20 animate-ping"></div>
+          <div class="w-full h-full rounded-full border-4 border-t-amber-500 border-r-transparent border-b-amber-500 border-l-transparent animate-spin"></div>
+        </div>
+      </div>
+    </transition>
+
     <!-- Ad Overlay -->
     <transition name="fade">
       <div v-if="isAdPlaying" class="absolute inset-0 z-[150] bg-black flex items-center justify-center pointer-events-auto">
         <video 
-          v-if="currentAd?.url && !currentAd.url.includes('.jpg') && !currentAd.url.includes('.png') && !currentAd.url.includes('.jpeg') && !currentAd.url.includes('.webp')"
+          v-if="currentAd?.url && !currentAd.url.includes('.jpg') && !currentAd.url.includes('.png') && !currentAd.url.includes('.jpeg') && !currentAd.url.includes('.webp') && !currentAd.url.includes('placeholder')"
           ref="adVideoRef" 
           :src="currentAd.url" 
           preload="auto"
@@ -375,10 +386,10 @@ onUnmounted(() => {
           @ended="onAdEnded"
           @error="onAdError"
           @click.stop="handleAdVideoClick"
-          class="w-full h-full object-cover md:object-contain cursor-pointer"
+          class="w-full h-full object-cover md:object-contain cursor-pointer bg-black"
         ></video>
         <img 
-          v-else-if="currentAd?.url"
+          v-else-if="currentAd?.url && !currentAd.url.includes('placeholder')"
           :src="currentAd.url"
           alt="Ad Banner"
           class="w-full h-full object-contain cursor-pointer"

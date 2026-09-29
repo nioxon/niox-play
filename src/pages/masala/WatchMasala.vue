@@ -28,15 +28,14 @@ const fetchShortDetails = async (id) => {
   const response = await MasalaService.getMasalaDetails(id)
   const data = response?.Niox_Play_App || response?.data || response || {}
   const details = data.masala_details || data.masala || data.video || data
+  const masalaName = details.masala_name || details.masala_title || details.title || details.video_title || details.movie_title || 'Masala'
   return {
     id: details.masala_id || details.id || details.video_id || id,
-    title: details.masala_name || details.masala_title || details.title || details.video_title || details.movie_title || 'Untitled',
-    image: details.masala_poster || details.masala_image || details.image || details.video_image || details.movie_poster || details.poster || details.slider_image || '/assets/placeholder.png',
+    masalaTitle: masalaName,
+    title: details.episode_title || masalaName,
+    image: details.masala_poster || details.masala_image || details.image || details.video_image || details.movie_poster || details.poster || details.slider_image || '',
     description: decodeHtml(details.masala_info || details.description || details.masala_description),
     videoUrl: details.video_url || details.masala_url || details.masala_video || details.url || details.video || details.trailer_url || '',
-    views: details.views || 'Trending',
-    likes: details.likes || (Math.random() * 5 + 1).toFixed(1) + 'M',
-    isLiked: false,
     seasonList: details.season_list || []
   }
 }
@@ -69,15 +68,14 @@ const initializeFeed = async () => {
 
       if (epList.length > 0) {
         isSeries = true
-        episodes.value = epList.map((ep) => ({
+        episodes.value = epList.map((ep, idx) => ({
           id: mainId, // Keep main route ID for back navigation/url sync
           episodeId: ep.episode_id || ep.video_id || ep.id,
           seasonId: targetSeason,
-          title: ep.episode_title || ep.video_title || mainShort.title,
-          image: ep.episode_image || ep.video_image || mainShort.image,
-          views: ep.views || mainShort.views || 'Trending',
-          likes: ep.likes || mainShort.likes || (Math.random() * 5 + 1).toFixed(1) + 'M',
-          isLiked: false,
+          masalaTitle: mainShort.masalaTitle || mainShort.title,
+          episodeNumber: ep.episode_number || (idx + 1),
+          title: ep.episode_title || ep.video_title || `Episode ${idx + 1}`,
+          image: ep.episode_image || ep.video_image || mainShort.image || '',
           videoUrl: ep.episode_url || ep.video_url || ep.masala_url || ep.url || ep.trailer_url || '',
           description: decodeHtml(ep.episode_info || ep.episode_description || ep.description || mainShort.description),
           seasonList: mainShort.seasonList
@@ -97,16 +95,17 @@ const initializeFeed = async () => {
       const feedData = feedResponse?.Niox_Play_App || feedResponse?.data || feedResponse || {}
       const feedArray = Array.isArray(feedData) ? feedData : (feedData.masala || feedData.masala_list || feedData.data || [])
       
-      const feedShorts = feedArray.map((m) => ({
-        id: m.masala_id || m.id || m.video_id || m.movie_id,
-        title: m.masala_name || m.masala_title || m.video_title || m.title || m.movie_title || 'Untitled',
-        image: m.masala_poster || m.masala_image || m.video_image || m.image || m.movie_poster || m.poster || m.slider_image || '/assets/placeholder.png',
-        views: m.views || 'Trending',
-        likes: m.likes || (Math.random() * 5 + 1).toFixed(1) + 'M',
-        isLiked: false,
-        videoUrl: m.video_url || m.masala_url || m.masala_video || m.url || m.video || '',
-        description: decodeHtml(m.masala_info || m.description || m.masala_description || '')
-      })).filter(m => String(m.id) !== String(mainShort.id))
+      const feedShorts = feedArray.map((m) => {
+        const mName = m.masala_name || m.masala_title || m.video_title || m.title || m.movie_title || 'Masala'
+        return {
+          id: m.masala_id || m.id || m.video_id || m.movie_id,
+          masalaTitle: mName,
+          title: mName,
+          image: m.masala_poster || m.masala_image || m.video_image || m.image || '',
+          videoUrl: m.video_url || m.masala_url || m.masala_video || m.url || m.video || '',
+          description: decodeHtml(m.masala_info || m.description || m.masala_description || '')
+        }
+      }).filter(m => String(m.id) !== String(mainShort.id))
 
       episodes.value = [mainShort, ...feedShorts]
       currentIndex.value = 0
@@ -121,46 +120,17 @@ const initializeFeed = async () => {
 // Player State
 const videoRef = ref(null)
 const isPlaying = ref(true)
-const isMuted = ref(true) // Start muted to guarantee autoplay works across browsers
+const isMuted = ref(false) // Unmuted by default per user request
 const slideDirection = ref('slide-up')
 let hlsInstance = null
 
-// Double-Tap to Like Logic
-const hearts = ref([])
-let lastTapTime = 0
-
-const handleVideoTap = (e) => {
-  const now = Date.now()
-  const timeDiff = now - lastTapTime
-
-  if (timeDiff < 300 && timeDiff > 0) {
-    // Double tap confirmed
-    lastTapTime = 0
-    
-    // Resume video if it was paused by the first tap
-    if (!isPlaying.value && videoRef.value) {
-      videoRef.value.play().catch(() => {})
-      isPlaying.value = true
-    }
-    
-    // Spawn floating heart at tap coordinates
-    const rect = e.currentTarget.getBoundingClientRect()
-    const clientX = e.clientX ?? (e.touches && e.touches[0].clientX) ?? window.innerWidth / 2
-    const clientY = e.clientY ?? (e.touches && e.touches[0].clientY) ?? window.innerHeight / 2
-    const x = clientX - rect.left
-    const y = clientY - rect.top
-    
-    const id = Date.now() + Math.random()
-    const rotate = Math.floor(Math.random() * 40) - 20 // Random tilt between -20 and 20 degrees
-    hearts.value.push({ id, x, y, rotate })
-    
-    if (currentShort.value && !currentShort.value.isLiked) currentShort.value.isLiked = true
-    setTimeout(() => { hearts.value = hearts.value.filter(h => h.id !== id) }, 1000)
-    
-  } else {
-    lastTapTime = now
-    togglePlay()
+const handleVideoTap = () => {
+  if (videoRef.value && isMuted.value) {
+    isMuted.value = false
+    videoRef.value.muted = false
+    videoRef.value.volume = 1
   }
+  togglePlay()
 }
 
 // Initialize Ads Engine
@@ -207,12 +177,6 @@ const togglePlay = () => {
   }
 }
 
-const toggleLike = () => {
-  if (currentShort.value) {
-    currentShort.value.isLiked = !currentShort.value.isLiked
-  }
-}
-
 const playCurrentVideo = () => {
   const src = currentShort.value?.videoUrl
   const video = videoRef.value
@@ -223,6 +187,29 @@ const playCurrentVideo = () => {
   video.__loadedSrc = src
   isVideoBuffering.value = true
 
+  const startPlayback = () => {
+    if (!isAdPlaying.value) {
+      video.muted = isMuted.value
+      video.volume = 1
+      const p = video.play()
+      if (p !== undefined) {
+        p.then(() => {
+          isPlaying.value = true
+          isMuted.value = video.muted
+        }).catch((err) => {
+          if (err.name === 'NotAllowedError') {
+            // If browser blocks unmuted sound on direct cold-start, start playing muted
+            video.muted = true
+            isMuted.value = true
+            video.play().catch(() => { isPlaying.value = false })
+          } else {
+            isPlaying.value = false
+          }
+        })
+      }
+    }
+  }
+
   const isHls = src.includes('.m3u8')
 
   if (isHls && Hls.isSupported()) {
@@ -231,10 +218,7 @@ const playCurrentVideo = () => {
     hlsInstance.loadSource(src)
     hlsInstance.attachMedia(video)
     hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
-      if (!isAdPlaying.value) {
-        video.play().catch(() => { isPlaying.value = false })
-        isPlaying.value = true
-      }
+      startPlayback()
     })
     hlsInstance.on(Hls.Events.ERROR, (e, data) => {
       if (data.fatal) isVideoBuffering.value = false
@@ -244,10 +228,7 @@ const playCurrentVideo = () => {
     video.src = src
     video.load()
     video.addEventListener('loadedmetadata', () => {
-      if (!isAdPlaying.value) {
-        video.play().catch(() => { isPlaying.value = false })
-        isPlaying.value = true
-      }
+      startPlayback()
     }, { once: true })
     video.addEventListener('error', () => isVideoBuffering.value = false, { once: true })
   }
@@ -404,29 +385,28 @@ onUnmounted(() => {
       <svg class="w-6 h-6 md:w-8 md:h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
     </button>
 
-    <!-- TikTok Style Vertical Container -->
+    <!-- TikTok / Reels Style Vertical Container (Fits any mobile screen 100dvh) -->
     <div 
-      class="relative w-full max-w-[450px] h-[100dvh] md:h-[90vh] md:rounded-2xl bg-[#090a0f] overflow-hidden shadow-[0_0_50px_rgba(0,0,0,0.8)] md:border border-white/10 flex flex-col group"
+      class="relative w-full h-[100dvh] md:max-w-[480px] md:h-[92vh] md:rounded-2xl bg-black overflow-hidden shadow-[0_0_50px_rgba(0,0,0,0.8)] md:border border-white/10 flex flex-col group"
     >
       <!-- Buffering Spinner -->
       <transition name="fade">
-        <div v-if="isLoading" class="absolute inset-0 flex items-center justify-center pointer-events-none z-[160] bg-black/40 backdrop-blur-sm">
+        <div v-if="isLoading" class="absolute inset-0 flex items-center justify-center pointer-events-none z-[160] bg-black/60 backdrop-blur-sm">
           <div class="w-12 h-12 border-4 border-white/20 border-t-orange-500 rounded-full animate-spin"></div>
         </div>
       </transition>
 
-      <!-- Video Element -->
+      <!-- Video Element: Full Screen Mobile Fit (No Placeholder Poster) -->
       <transition :name="slideDirection">
         <video 
           ref="videoRef"
           :key="currentShort.id"
-          class="absolute inset-0 w-full h-full object-cover cursor-pointer"
-          :poster="currentShort.image"
+          class="absolute inset-0 w-full h-full object-cover cursor-pointer bg-black"
           autoplay
           loop
           playsinline
-      controlslist="nodownload"
-      disablePictureInPicture
+          controlslist="nodownload"
+          disablePictureInPicture
           :muted="isMuted"
           @click="handleVideoTap"
           @timeupdate="onTimeUpdate"
@@ -437,7 +417,7 @@ onUnmounted(() => {
       <transition name="fade">
         <div v-if="isAdPlaying" class="absolute inset-0 z-[150] bg-black flex items-center justify-center pointer-events-auto">
           <video 
-            v-if="currentAd?.url && !currentAd.url.includes('.jpg') && !currentAd.url.includes('.png') && !currentAd.url.includes('.jpeg') && !currentAd.url.includes('.webp')"
+            v-if="currentAd?.url && !currentAd.url.includes('.jpg') && !currentAd.url.includes('.png') && !currentAd.url.includes('.jpeg') && !currentAd.url.includes('.webp') && !currentAd.url.includes('placeholder')"
             ref="adVideoRef" 
             :src="currentAd.url" 
             preload="auto"
@@ -446,10 +426,10 @@ onUnmounted(() => {
             @ended="onAdEnded"
             @error="onAdError"
             @click.stop="handleAdVideoClick"
-            class="w-full h-full object-cover md:object-contain cursor-pointer"
+            class="w-full h-full object-cover md:object-contain cursor-pointer bg-black"
           ></video>
           <img 
-            v-else-if="currentAd?.url"
+            v-else-if="currentAd?.url && !currentAd.url.includes('placeholder')"
             :src="currentAd.url"
             alt="Ad Banner"
             class="w-full h-full object-contain cursor-pointer"
@@ -458,7 +438,7 @@ onUnmounted(() => {
 
           <!-- Audio Control: Tap to Unmute / Mute Toggle -->
           <button 
-            v-if="currentAd?.url && !currentAd.url.includes('.jpg') && !currentAd.url.includes('.png') && !currentAd.url.includes('.jpeg') && !currentAd.url.includes('.webp')"
+            v-if="currentAd?.url && !currentAd.url.includes('.jpg') && !currentAd.url.includes('.png') && !currentAd.url.includes('.jpeg') && !currentAd.url.includes('.webp') && !currentAd.url.includes('placeholder')"
             @click.stop="toggleAdMute"
             class="absolute top-6 right-4 md:right-8 z-[165] flex items-center gap-2 bg-black/60 hover:bg-black/80 text-white text-xs md:text-sm font-bold px-3.5 py-2 rounded-full border border-white/20 backdrop-blur-md shadow-xl transition-all hover:scale-105 active:scale-95"
             :class="isAdMuted ? 'animate-pulse border-amber-400/60 bg-amber-500/20 text-amber-300' : 'text-white/90'"
@@ -503,77 +483,53 @@ onUnmounted(() => {
       </transition>
 
       <!-- Play/Pause Indicator (Fades out when playing) -->
-      <div v-if="!isPlaying" class="absolute inset-0 flex items-center justify-center z-20 bg-black/10 pointer-events-none group">
+      <div v-if="!isPlaying" class="absolute inset-0 flex items-center justify-center z-20 bg-black/20 pointer-events-none group">
         <!-- Ambient Glow -->
         <div class="absolute w-20 h-20 bg-orange-500/30 rounded-full blur-2xl group-hover:scale-150 transition-all duration-500"></div>
-        <!-- Rotating Ring -->
-        <div class="absolute w-[88px] h-[88px] rounded-full border border-orange-500/0 group-hover:border-orange-500/50 border-t-orange-400 opacity-0 group-hover:opacity-100 group-hover:animate-spin transition-all duration-700 pointer-events-none"></div>
         <!-- Glassmorphism Button -->
         <div class="relative z-10 flex items-center justify-center w-20 h-20 bg-white/10 hover:bg-white/20 backdrop-blur-2xl border border-white/10 hover:border-orange-500/50 rounded-full transition-all duration-300 hover:scale-110 shadow-[0_8px_30px_rgba(0,0,0,0.5)] group-hover:shadow-[0_0_40px_rgba(249,115,22,0.6)]">
           <svg class="w-10 h-10 text-white ml-1.5 transition-transform duration-300 group-hover:scale-110 drop-shadow-md" fill="currentColor" viewBox="0 0 20 20"><path d="M4 4l12 6-12 6V4z"></path></svg>
         </div>
       </div>
 
-      <!-- UI Overlay -->
-      <div class="absolute inset-0 pointer-events-none flex flex-col justify-end pb-6 px-4 z-30 bg-gradient-to-t from-black/90 via-black/20 to-transparent">
-        <div class="flex justify-between items-end w-full">
-          <!-- Bottom Left Info -->
-          <div class="text-white flex-1 pr-12">
-            <h2 class="text-base md:text-lg font-bold drop-shadow-md flex items-center gap-1.5 hover:underline pointer-events-auto cursor-pointer">
-              {{ currentShort.title }}
-              <svg class="w-4 h-4 text-blue-400" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
+      <!-- UI Overlay: Masala Name & Episode Details ONLY (No Like Button, No Soundtrack Details) -->
+      <div class="absolute inset-0 pointer-events-none flex flex-col justify-end pb-8 px-4 md:px-6 z-30 bg-gradient-to-t from-black/95 via-black/30 to-transparent">
+        <div class="text-white w-full pr-2">
+          <!-- Masala Name & Episode Number Badge -->
+          <div class="flex items-center gap-2 mb-1.5 flex-wrap">
+            <h2 class="text-base md:text-lg font-black tracking-wide text-white drop-shadow-md">
+              {{ currentShort.masalaTitle || currentShort.title }}
             </h2>
-            <p class="text-[13px] md:text-sm text-white/90 mt-2 line-clamp-2 drop-shadow-md leading-relaxed font-medium">{{ currentShort.description }} <span class="text-orange-400 font-bold">#trending #masala #shorts</span></p>
-            
-            <!-- Music Ticker -->
-            <div class="flex items-center mt-3 text-[13px] font-medium text-white/80">
-              <svg class="w-4 h-4 mr-2 animate-[spin_3s_linear_infinite]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"></path></svg>
-              <span class="truncate w-48 drop-shadow-md">Original Sound - {{ currentShort.title }}</span>
-            </div>
+            <span v-if="currentShort.episodeNumber" class="text-[11px] font-bold uppercase tracking-wider bg-orange-500 text-white px-2.5 py-0.5 rounded-full shadow-md">
+              Episode {{ currentShort.episodeNumber }}
+            </span>
           </div>
-          
-          <!-- Right Action Bar -->
-          <div class="flex flex-col items-center space-y-5 md:space-y-6 pointer-events-auto pb-2">
-            <button class="flex flex-col items-center group relative mt-4">
-              <div class="bg-white/10 p-0.5 rounded-full backdrop-blur-md transition-all border-2 border-white/80">
-                <img :src="currentShort.image" class="w-10 h-10 md:w-12 md:h-12 rounded-full object-cover" />
-              </div>
-              <div class="absolute -bottom-2 bg-orange-500 rounded-full w-5 h-5 flex items-center justify-center text-white text-[12px] font-bold border border-black shadow-lg cursor-pointer hover:bg-orange-400 transition-colors">+</div>
-            </button>
-            <button @click.stop="toggleLike" class="flex flex-col items-center group text-white transition-colors pt-2">
-              <svg class="w-8 h-8 md:w-9 md:h-9 drop-shadow-lg group-hover:scale-110 transition-transform" :class="currentShort.isLiked ? 'text-red-500 fill-current' : 'fill-white/20 stroke-current stroke-[1.5]'" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
-              <span class="text-[11px] md:text-xs font-bold mt-1 drop-shadow-md">{{ currentShort.likes }}</span>
-            </button>
-            <button class="flex flex-col items-center group text-white hover:text-red-500 transition-colors pt-2">
-              <svg class="w-8 h-8 md:w-9 md:h-9 drop-shadow-lg group-hover:scale-110 transition-transform" fill="currentColor" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
-              <span class="text-[11px] md:text-xs font-bold mt-1 drop-shadow-md">{{ currentShort.views || '345K' }}</span>
-            </button>
-            
-            <div class="animate-[spin_4s_linear_infinite] w-10 h-10 md:w-12 md:h-12 rounded-full border-[10px] border-gray-800 flex items-center justify-center overflow-hidden shadow-2xl mt-4">
-              <img :src="currentShort.image" class="w-full h-full object-cover scale-150" />
-            </div>
-          </div>
+
+          <!-- Episode Title (if distinct from series name) -->
+          <p v-if="currentShort.title && currentShort.title !== currentShort.masalaTitle" class="text-xs md:text-sm font-semibold text-orange-300/90 drop-shadow-md">
+            {{ currentShort.title }}
+          </p>
+
+          <!-- Episode Description / Details -->
+          <p v-if="currentShort.description" class="text-[12px] md:text-[13px] text-white/80 mt-1.5 line-clamp-3 drop-shadow-md leading-relaxed font-normal">
+            {{ currentShort.description }}
+          </p>
         </div>
       </div>
 
-      <!-- Floating Hearts Overlay -->
-      <div class="absolute inset-0 pointer-events-none z-40 overflow-hidden">
-        <div 
-          v-for="heart in hearts" 
-          :key="heart.id"
-          class="absolute"
-          :style="{ left: heart.x - 40 + 'px', top: heart.y - 40 + 'px', transform: 'rotate(' + heart.rotate + 'deg)' }"
-        >
-          <div class="animate-heart-pop origin-bottom">
-            <svg class="w-20 h-20 text-red-500 fill-current drop-shadow-[0_0_15px_rgba(239,68,68,0.6)]" viewBox="0 0 24 24"><path d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
-          </div>
-        </div>
-      </div>
-
-      <!-- Mute Toggle -->
-      <button @click.stop="isMuted = !isMuted" class="absolute top-6 right-4 z-40 bg-black/40 hover:bg-black/60 p-2.5 rounded-full text-white backdrop-blur-md transition-all pointer-events-auto">
-        <svg v-if="isMuted" class="w-5 h-5 md:w-6 md:h-6 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" clip-rule="evenodd"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"></path></svg>
-        <svg v-else class="w-5 h-5 md:w-6 md:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.536 8.464a5 5 0 010 7.072M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+      <!-- Sound / Mute Toggle Button -->
+      <button 
+        @click.stop="isMuted = !isMuted; if (videoRef) { videoRef.muted = isMuted; if (!isMuted) videoRef.volume = 1; }" 
+        class="absolute top-4 right-4 md:top-6 md:right-8 z-40 bg-black/40 hover:bg-black/60 p-2.5 rounded-full text-white backdrop-blur-md transition-all pointer-events-auto"
+        :title="isMuted ? 'Unmute' : 'Mute'"
+      >
+        <svg v-if="isMuted" class="w-5 h-5 md:w-6 md:h-6 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+        </svg>
+        <svg v-else class="w-5 h-5 md:w-6 md:h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.536 8.464a5 5 0 010 7.072M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
       </button>
     </div>
     

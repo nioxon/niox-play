@@ -34,6 +34,18 @@ export function useAdsEngine(adType, options = {}) {
   const nextAdTime = ref(activeInterval.value)
   let adTimer = null
 
+  // Auto unmute on any user touch/click if browser initially forced muted playback
+  const handleUserGesture = () => {
+    if (isAdPlaying.value && adVideoRef.value && isAdMuted.value) {
+      unmuteAd();
+    }
+  };
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('click', handleUserGesture, { capture: true, passive: true });
+    window.addEventListener('touchstart', handleUserGesture, { capture: true, passive: true });
+  }
+
   // Collect Rich Passenger, Seat Screen, & Content Telemetry
   const getPassengerTelemetry = () => {
     let storedUser = null;
@@ -199,9 +211,9 @@ export function useAdsEngine(adType, options = {}) {
     adSkipCountdown.value = skipSeconds > 0 ? skipSeconds : 0;
     clearInterval(adTimer);
 
-    // If media URL is missing, advance immediately
-    if (!mediaUrl) {
-      console.warn('Ad has no playable media URL, advancing...');
+    // If media URL is missing or dummy placeholder, advance immediately
+    if (!mediaUrl || mediaUrl.includes('placeholder') || mediaUrl.includes('nioxplay.com') || mediaUrl.includes('blob:')) {
+      console.warn('Ad has no playable media URL or is placeholder, advancing...');
       if (currentPodIndex.value < adPodQueue.value.length - 1) {
         playPodAdAtIndex(currentPodIndex.value + 1);
       } else {
@@ -323,8 +335,12 @@ export function useAdsEngine(adType, options = {}) {
         adsToPlay = [data];
       }
 
-      // Filter out invalid items without media URLs
-      adsToPlay = adsToPlay.filter(a => a && (a.video_url || a.url || a.file_url));
+      // Filter out invalid items without media URLs or dummy placeholders
+      adsToPlay = adsToPlay.filter(a => {
+        if (!a) return false;
+        const u = a.video_url || a.url || a.file_url || '';
+        return u && !u.includes('placeholder') && !u.includes('example.com') && !u.includes('blob:');
+      });
 
       if (adsToPlay.length === 0) {
         throw new Error("No ad inventory available.");
@@ -500,6 +516,7 @@ export function useAdsEngine(adType, options = {}) {
 
   return { 
     isAdPlaying, 
+    isAdLoading,
     adSkipCountdown, 
     adVideoRef, 
     currentAd, 
