@@ -138,6 +138,9 @@ const {
   adSkipCountdown, 
   adVideoRef, 
   currentAd, 
+  isAdMuted,
+  toggleAdMute,
+  handleAdVideoClick,
   onAdTimeUpdate,
   onAdEnded,
   onAdError,
@@ -546,7 +549,7 @@ onUnmounted(() => {
           @timeupdate="onAdTimeUpdate"
           @ended="onAdEnded"
           @error="onAdError"
-          @click.stop="handleAdClick"
+          @click.stop="handleAdVideoClick"
           class="w-full h-full object-cover md:object-contain cursor-pointer"
         ></video>
         <img 
@@ -556,6 +559,24 @@ onUnmounted(() => {
           class="w-full h-full object-contain cursor-pointer"
           @click.stop="handleAdClick"
         />
+
+        <!-- Audio Control: Tap to Unmute / Mute Toggle -->
+        <button 
+          v-if="currentAd?.url && !currentAd.url.includes('.jpg') && !currentAd.url.includes('.png') && !currentAd.url.includes('.jpeg') && !currentAd.url.includes('.webp')"
+          @click.stop="toggleAdMute"
+          class="absolute top-6 right-16 md:top-8 md:right-20 z-[165] flex items-center gap-2 bg-black/60 hover:bg-black/80 text-white text-xs md:text-sm font-bold px-3.5 py-2 rounded-full border border-white/20 backdrop-blur-md shadow-xl transition-all hover:scale-105 active:scale-95"
+          :class="isAdMuted ? 'animate-pulse border-amber-400/60 bg-amber-500/20 text-amber-300' : 'text-white/90'"
+        >
+          <svg v-if="isAdMuted" class="w-4 h-4 md:w-5 md:h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+          </svg>
+          <svg v-else class="w-4 h-4 md:w-5 md:h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+          </svg>
+          <span>{{ isAdMuted ? 'Tap to Unmute' : 'Mute' }}</span>
+        </button>
+
         <button v-if="adSkipCountdown === 0" @click="router.back()" class="absolute top-6 right-6 md:top-8 md:right-8 z-[160] text-white/70 hover:text-white transition-colors bg-black/40 hover:bg-black/60 p-2 md:p-3 rounded-full backdrop-blur-md">
           <svg class="w-5 h-5 md:w-6 md:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path></svg>
         </button>

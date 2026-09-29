@@ -8,6 +8,7 @@ export function useAdsEngine(adType, options = {}) {
   const adSkipCountdown = ref(10)
   const adVideoRef = ref(null)
   const currentAd = ref(null)
+  const isAdMuted = ref(false)
   
   // YouTube-Style Multi-Ad Pod Queue (e.g. Ad 1 of 2, Ad 2 of 2)
   const adPodQueue = ref([])
@@ -243,19 +244,23 @@ export function useAdsEngine(adType, options = {}) {
       if (vid.src !== mediaUrl) {
         vid.src = mediaUrl;
       }
-      try {
-        vid.currentTime = 0;
-      } catch (e) {}
+      // Attempt unmuted playback with full audio by default
+      vid.muted = false;
+      vid.volume = 1;
+      isAdMuted.value = false;
 
       // Call play() safely without calling .load() to prevent AbortError
       const playPromise = vid.play();
       if (playPromise !== undefined) {
         playPromise.then(() => {
           logTelemetry('impression', 0, false);
+          isAdMuted.value = Boolean(vid.muted);
         }).catch((err) => {
           if (err.name === 'NotAllowedError' || err.name === 'NotSupportedError') {
-            // Browser autoplay policy blocked unmuted playback; mute and retry smoothly
+            // Browser autoplay policy blocked unmuted playback without prior user interaction;
+            // Mute video so visual playback begins, and display "Tap to Unmute" button
             vid.muted = true;
+            isAdMuted.value = true;
             vid.play().then(() => {
               logTelemetry('impression', 0, false);
             }).catch((retryErr) => {
@@ -462,6 +467,31 @@ export function useAdsEngine(adType, options = {}) {
     }
   };
 
+  const unmuteAd = () => {
+    if (!adVideoRef.value) return;
+    adVideoRef.value.muted = false;
+    adVideoRef.value.volume = 1;
+    isAdMuted.value = false;
+  };
+
+  const toggleAdMute = () => {
+    if (!adVideoRef.value) return;
+    adVideoRef.value.muted = !adVideoRef.value.muted;
+    isAdMuted.value = adVideoRef.value.muted;
+    if (!adVideoRef.value.muted) {
+      adVideoRef.value.volume = 1;
+    }
+  };
+
+  const handleAdVideoClick = () => {
+    // If ad was forced muted by browser autoplay policy, first tap seamlessly unblocks sound!
+    if (isAdMuted.value) {
+      unmuteAd();
+      return;
+    }
+    handleAdClick();
+  };
+
   const cleanupAds = () => {
     clearInterval(adTimer);
     isAdPlaying.value = false;
@@ -473,6 +503,10 @@ export function useAdsEngine(adType, options = {}) {
     adSkipCountdown, 
     adVideoRef, 
     currentAd, 
+    isAdMuted,
+    unmuteAd,
+    toggleAdMute,
+    handleAdVideoClick,
     currentPodIndex, 
     totalPodAds,
     activeInterval,
