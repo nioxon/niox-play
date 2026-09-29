@@ -805,7 +805,7 @@ onMounted(() => {
         <div class="p-6 rounded-3xl bg-gradient-to-r from-yellow-950/40 via-[#14151f] to-amber-950/30 border border-yellow-500/30 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div class="space-y-1">
             <div class="flex items-center gap-2">
-              <span class="text-xs font-black uppercase text-yellow-400 tracking-wider">Passenger Wallet Ecosystem</span>
+              <span class="text-xs font-black uppercase text-yellow-400 tracking-wider">NX-Wallet Ecosystem</span>
               <span class="px-2 py-0.5 rounded text-[9px] font-bold bg-yellow-500/20 text-yellow-300">Zero-Data Wi-Fi Active</span>
             </div>
             <h2 class="text-3xl font-black text-white">{{ wallet.nioxCoinBalance.value }} <span class="text-xl text-yellow-400 font-bold">NioxCoins</span></h2>

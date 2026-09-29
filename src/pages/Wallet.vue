@@ -132,7 +132,7 @@ onMounted(async () => {
         </div>
         <div>
           <h1 class="text-xl sm:text-2xl font-black tracking-tight text-white flex items-center gap-2">
-            Passenger Wallet
+            NX-Wallet
             <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-yellow-500/20 text-yellow-300 border border-yellow-500/30">NioxCoin</span>
           </h1>
           <p class="text-xs text-gray-400">Earn coins on bus trips, ads & streaming. Redeem across NIOX apps.</p>

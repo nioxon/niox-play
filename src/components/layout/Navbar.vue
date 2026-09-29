@@ -180,9 +180,9 @@ onUnmounted(() => {
       </router-link>
     </div>
 
-    <!-- Right: Passenger Wallet Quick Pill + Status Badge + Search -->
+    <!-- Right: NX-Wallet Quick Pill + Status Badge + Search -->
     <div class="flex items-center gap-2">
-      <!-- Passenger NioxCoin Wallet Quick Pill -->
+      <!-- NX-Wallet Quick Pill -->
       <router-link 
         to="/wallet"
         class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-gradient-to-r from-yellow-500/20 to-amber-500/20 text-yellow-300 border border-yellow-500/40 shadow-[0_0_12px_rgba(234,179,8,0.25)] active:scale-95 transition-all"
@@ -395,7 +395,7 @@ onUnmounted(() => {
           <span class="text-[10px] px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-300 font-black animate-pulse">HOT 🔥</span>
         </router-link>
 
-        <!-- Passenger NioxCoin Wallet -->
+        <!-- NX-Wallet -->
         <router-link 
           to="/wallet" 
           @click="closeSidebar"
@@ -404,7 +404,7 @@ onUnmounted(() => {
         >
           <div class="flex items-center gap-3">
             <Coins class="w-4 h-4 text-yellow-400" />
-            <span class="text-xs font-bold text-yellow-300">Passenger Wallet & QR</span>
+            <span class="text-xs font-bold text-yellow-300">NX-Wallet & QR</span>
           </div>
           <span class="text-[10px] px-1.5 py-0.5 rounded bg-yellow-500/20 text-yellow-300 font-bold">{{ walletAmount }} Coins</span>
         </router-link>
@@ -607,10 +607,10 @@ onUnmounted(() => {
         <span class="font-bold text-[14px] opacity-0 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap ml-3 text-orange-400">Masala Shorts 🔥</span>
       </router-link>
 
-      <!-- 5. Passenger Wallet -->
+      <!-- 5. NX-Wallet -->
       <router-link to="/wallet" class="flex items-center w-full p-3 rounded-xl transition-all duration-300 relative group/link" :class="route.path === '/wallet' ? 'text-yellow-300 bg-yellow-500/20 border border-yellow-500/30 shadow-[0_0_15px_rgba(234,179,8,0.2)]' : 'text-yellow-400/80 hover:text-yellow-300 hover:bg-white/5'">
         <div class="w-8 flex justify-center items-center flex-shrink-0"><Coins class="w-5 h-5 text-yellow-400" /></div>
-        <span class="font-bold text-[14px] opacity-0 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap ml-3 text-yellow-300">Passenger Wallet</span>
+        <span class="font-bold text-[14px] opacity-0 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap ml-3 text-yellow-300">NX-Wallet</span>
       </router-link>
 
       <!-- 6. 🚌 TakeBus Ticket Booking -->

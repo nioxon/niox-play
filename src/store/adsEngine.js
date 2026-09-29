@@ -416,7 +416,7 @@ export function useAdsEngine(adType, options = {}) {
       } catch (e) {}
     }
 
-    // Credit NioxCoin profit sharing reward to passenger wallet
+    // Credit NioxCoin profit sharing reward to NX-Wallet
     try {
       const fullReward = currentAd.value?.rewardCoins || activeRewardCoins.value || 10;
       const partialReward = Math.round(fullReward / 2) || 5;
