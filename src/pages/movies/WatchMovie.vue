@@ -42,6 +42,7 @@ const {
   currentAd, 
   onAdTimeUpdate,
   onAdEnded,
+  onAdError,
   startAd, 
   skipAd, 
   checkMidRoll, 
@@ -362,15 +363,24 @@ onUnmounted(() => {
     <transition name="fade">
       <div v-if="isAdPlaying" class="absolute inset-0 z-[150] bg-black flex items-center justify-center pointer-events-auto">
         <video 
+          v-if="!currentAd?.url?.includes('.jpg') && !currentAd?.url?.includes('.png') && !currentAd?.url?.includes('.jpeg') && !currentAd?.url?.includes('.webp')"
           ref="adVideoRef" 
           :src="currentAd?.url" 
           autoplay
           playsinline 
           @timeupdate="onAdTimeUpdate"
           @ended="onAdEnded"
+          @error="onAdError"
           @click.stop="handleAdClick"
           class="w-full h-full object-cover md:object-contain cursor-pointer"
         ></video>
+        <img 
+          v-else
+          :src="currentAd?.url"
+          alt="Ad Banner"
+          class="w-full h-full object-contain cursor-pointer"
+          @click.stop="handleAdClick"
+        />
         <button v-if="adSkipCountdown === 0" @click="router.back()" class="absolute top-6 right-6 md:top-8 md:right-8 z-[160] text-white/70 hover:text-white transition-colors bg-black/40 hover:bg-black/60 p-2 md:p-3 rounded-full backdrop-blur-md">
           <svg class="w-5 h-5 md:w-6 md:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path></svg>
         </button>

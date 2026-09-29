@@ -171,6 +171,7 @@ const {
   currentAd, 
   onAdTimeUpdate,
   onAdEnded,
+  onAdError,
   startAd, 
   skipAd, 
   checkMidRoll, 
@@ -433,15 +434,24 @@ onUnmounted(() => {
       <transition name="fade">
         <div v-if="isAdPlaying" class="absolute inset-0 z-[150] bg-black flex items-center justify-center pointer-events-auto">
           <video 
+            v-if="!currentAd?.url?.includes('.jpg') && !currentAd?.url?.includes('.png') && !currentAd?.url?.includes('.jpeg') && !currentAd?.url?.includes('.webp')"
             ref="adVideoRef" 
             :src="currentAd?.url" 
             autoplay
             playsinline 
             @timeupdate="onAdTimeUpdate"
             @ended="onAdEnded"
+            @error="onAdError"
             @click.stop="handleAdClick"
             class="w-full h-full object-cover md:object-contain cursor-pointer"
           ></video>
+          <img 
+            v-else
+            :src="currentAd?.url"
+            alt="Ad Banner"
+            class="w-full h-full object-contain cursor-pointer"
+            @click.stop="handleAdClick"
+          />
           <!-- YouTube-Style Multi-Ad Pod Indicator Badge -->
           <div class="absolute top-6 left-4 md:left-8 flex items-center gap-2 z-[160]">
             <div class="bg-amber-400 text-black text-xs font-black px-2.5 py-1 rounded-md uppercase tracking-wider shadow-lg flex items-center gap-1.5">

@@ -358,6 +358,16 @@ export function useAdsEngine(adType, options = {}) {
     return true;
   };
 
+  const onAdError = (err) => {
+    console.warn('Ad media playback error or missing file, seamlessly skipping ad:', err);
+    clearInterval(adTimer);
+    if (adPodQueue.value && currentPodIndex.value < adPodQueue.value.length - 1) {
+      playPodAdAtIndex(currentPodIndex.value + 1);
+    } else {
+      finishAllAds(true);
+    }
+  };
+
   const cleanupAds = () => {
     clearInterval(adTimer);
   };
@@ -375,6 +385,7 @@ export function useAdsEngine(adType, options = {}) {
     minContentLength,
     onAdTimeUpdate,
     onAdEnded,
+    onAdError,
     startAd, 
     skipAd, 
     checkMidRoll, 
