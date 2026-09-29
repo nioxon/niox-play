@@ -434,9 +434,9 @@ onUnmounted(() => {
       <transition name="fade">
         <div v-if="isAdPlaying" class="absolute inset-0 z-[150] bg-black flex items-center justify-center pointer-events-auto">
           <video 
-            v-if="!currentAd?.url?.includes('.jpg') && !currentAd?.url?.includes('.png') && !currentAd?.url?.includes('.jpeg') && !currentAd?.url?.includes('.webp')"
+            v-if="currentAd?.url && !currentAd.url.includes('.jpg') && !currentAd.url.includes('.png') && !currentAd.url.includes('.jpeg') && !currentAd.url.includes('.webp')"
             ref="adVideoRef" 
-            :src="currentAd?.url" 
+            :src="currentAd.url" 
             autoplay
             playsinline 
             @timeupdate="onAdTimeUpdate"
@@ -446,8 +446,8 @@ onUnmounted(() => {
             class="w-full h-full object-cover md:object-contain cursor-pointer"
           ></video>
           <img 
-            v-else
-            :src="currentAd?.url"
+            v-else-if="currentAd?.url"
+            :src="currentAd.url"
             alt="Ad Banner"
             class="w-full h-full object-contain cursor-pointer"
             @click.stop="handleAdClick"

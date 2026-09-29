@@ -150,6 +150,9 @@ export function useAdsEngine(adType, options = {}) {
     }
   };
 
+  const isAdLoading = ref(false)
+  let lastContentPosition = 0
+
   /**
    * Play specific ad from the pod queue
    */
@@ -173,12 +176,13 @@ export function useAdsEngine(adType, options = {}) {
     };
 
     const skipSeconds = adData.skip_time !== undefined && adData.skip_time !== null ? Number(adData.skip_time) : 5;
+    const mediaUrl = adData.video_url || adData.url || adData.file_url || '';
 
     currentAd.value = {
       id: String(adData.id || adData.ad_id || '1'),
       campaign_id: String(adData.campaign_id || adData.id || '1'),
       creative_id: String(adData.creative_id || adData.id || '1'),
-      url: adData.video_url || adData.url || adData.file_url,
+      url: mediaUrl,
       title: adData.title || adData.ad_title || 'Advertisement',
       description: adData.description || adData.ad_description || '',
       clickUrl: adData.click_url || adData.redirect_url || '',
@@ -194,21 +198,73 @@ export function useAdsEngine(adType, options = {}) {
     adSkipCountdown.value = skipSeconds > 0 ? skipSeconds : 0;
     clearInterval(adTimer);
 
+    // If media URL is missing, advance immediately
+    if (!mediaUrl) {
+      console.warn('Ad has no playable media URL, advancing...');
+      if (currentPodIndex.value < adPodQueue.value.length - 1) {
+        playPodAdAtIndex(currentPodIndex.value + 1);
+      } else {
+        finishAllAds(false);
+      }
+      return;
+    }
+
+    const isImage = mediaUrl.includes('.jpg') || mediaUrl.includes('.png') || mediaUrl.includes('.jpeg') || mediaUrl.includes('.webp');
+
+    if (isImage) {
+      logTelemetry('impression', 0, false);
+      adTimer = setInterval(() => {
+        if (adSkipCountdown.value > 0) {
+          adSkipCountdown.value--;
+        } else {
+          // Auto advance image banner ad once countdown completes
+          clearInterval(adTimer);
+          if (currentPodIndex.value < adPodQueue.value.length - 1) {
+            playPodAdAtIndex(currentPodIndex.value + 1);
+          } else {
+            finishAllAds(true);
+          }
+        }
+      }, 1000);
+      return;
+    }
+
+    // Video Ad Handling
     nextTick(() => {
-      if (adVideoRef.value) {
-        adVideoRef.value.currentTime = 0;
-        adVideoRef.value.src = currentAd.value.url;
-        adVideoRef.value.load();
-        
-        adVideoRef.value.play().then(() => {
+      const vid = adVideoRef.value;
+      if (!vid) return;
+
+      clearInterval(adTimer);
+      adTimer = setInterval(() => {
+        if (adSkipCountdown.value > 0) adSkipCountdown.value--;
+      }, 1000);
+
+      // Only assign if src is changing to prevent browser cancelling in-flight request
+      if (vid.src !== mediaUrl) {
+        vid.src = mediaUrl;
+      }
+      try {
+        vid.currentTime = 0;
+      } catch (e) {}
+
+      // Call play() safely without calling .load() to prevent AbortError
+      const playPromise = vid.play();
+      if (playPromise !== undefined) {
+        playPromise.then(() => {
           logTelemetry('impression', 0, false);
         }).catch((err) => {
-          console.warn('Ad auto-play prevented or stream failed:', err);
+          if (err.name === 'NotAllowedError') {
+            // Unmuted autoplay blocked by browser policy; mute and retry smoothly
+            vid.muted = true;
+            vid.play().then(() => {
+              logTelemetry('impression', 0, false);
+            }).catch(() => {});
+          } else if (err.name === 'AbortError') {
+            // Handled harmless browser stream interruption
+          } else {
+            console.warn('Ad auto-play prevented or stream failed:', err);
+          }
         });
-
-        adTimer = setInterval(() => {
-          if (adSkipCountdown.value > 0) adSkipCountdown.value--;
-        }, 1000);
       }
     });
   };
@@ -217,6 +273,10 @@ export function useAdsEngine(adType, options = {}) {
    * Request Ad Pod from backend and initiate playback
    */
   const startAd = async () => {
+    if (isAdPlaying.value || isAdLoading.value) return;
+    isAdLoading.value = true;
+    
+    // Pause main content video right away so it stops firing timeupdate events!
     if (options.onAdStart) options.onAdStart();
     
     try {
@@ -252,9 +312,12 @@ export function useAdsEngine(adType, options = {}) {
         adsToPlay = data.ads;
       } else if (Array.isArray(data) && data.length > 0) {
         adsToPlay = data;
-      } else if (data && (data.video_url || data.url)) {
+      } else if (data && (data.video_url || data.url || data.file_url)) {
         adsToPlay = [data];
       }
+
+      // Filter out invalid items without media URLs
+      adsToPlay = adsToPlay.filter(a => a && (a.video_url || a.url || a.file_url));
 
       if (adsToPlay.length === 0) {
         throw new Error("No ad inventory available.");
@@ -263,6 +326,7 @@ export function useAdsEngine(adType, options = {}) {
       adPodQueue.value = adsToPlay;
       totalPodAds.value = adsToPlay.length;
       isAdPlaying.value = true;
+      isAdLoading.value = false;
 
       // Start playing Ad 1 of Pod
       playPodAdAtIndex(0);
@@ -277,6 +341,8 @@ export function useAdsEngine(adType, options = {}) {
       }
       
       isAdPlaying.value = false;
+      isAdLoading.value = false;
+      nextAdTime.value = lastContentPosition + Math.max(activeInterval.value, cooldownBuffer.value, 120);
       if (options.onAdEnd) options.onAdEnd();
     }
   };
@@ -310,11 +376,15 @@ export function useAdsEngine(adType, options = {}) {
 
   const finishAllAds = (wasWatchedFully = true) => {
     isAdPlaying.value = false;
+    isAdLoading.value = false;
     clearInterval(adTimer);
 
     if (adVideoRef.value) {
-      adVideoRef.value.pause();
-      adVideoRef.value.currentTime = 0;
+      try {
+        adVideoRef.value.pause();
+        adVideoRef.value.removeAttribute('src');
+        adVideoRef.value.load();
+      } catch (e) {}
     }
 
     // Credit NioxCoin profit sharing reward to passenger wallet
@@ -327,23 +397,35 @@ export function useAdsEngine(adType, options = {}) {
       console.warn('Could not credit ad reward:', e);
     }
 
-    const currentPos = adVideoRef.value?.currentTime || 0;
-    nextAdTime.value = currentPos + Math.max(activeInterval.value, cooldownBuffer.value);
+    // Advance nextAdTime relative to movie playhead position to guarantee no immediate re-triggering
+    nextAdTime.value = Math.max(nextAdTime.value, lastContentPosition + Math.max(activeInterval.value, cooldownBuffer.value, 120));
 
     if (options.onAdEnd) options.onAdEnd();
   };
 
   const checkMidRoll = (currentTime, duration = 0) => {
+    if (currentTime !== undefined && currentTime !== null) {
+      lastContentPosition = Number(currentTime);
+    }
+
+    if (isAdPlaying.value || isAdLoading.value) {
+      return;
+    }
+
     if (minContentLength.value > 0 && duration > 0 && duration < minContentLength.value) {
       return;
     }
-    if (currentTime >= nextAdTime.value && !isAdPlaying.value) {
+
+    if (currentTime >= nextAdTime.value) {
+      // Immediately push nextAdTime ahead to block redundant frame triggers
+      nextAdTime.value = currentTime + Math.max(activeInterval.value, cooldownBuffer.value, 120);
       startAd();
     }
   };
 
   const resetAdTimer = (currentTime = 0) => {
-    nextAdTime.value = currentTime + activeInterval.value;
+    lastContentPosition = Number(currentTime) || 0;
+    nextAdTime.value = lastContentPosition + Math.max(activeInterval.value, 120);
   };
 
   const handleAdKeydown = (e) => {
@@ -359,8 +441,13 @@ export function useAdsEngine(adType, options = {}) {
   };
 
   const onAdError = (err) => {
+    if (!isAdPlaying.value) return;
     console.warn('Ad media playback error or missing file, seamlessly skipping ad:', err);
     clearInterval(adTimer);
+
+    // Bump nextAdTime to prevent continuous immediate error loops
+    nextAdTime.value = Math.max(nextAdTime.value, lastContentPosition + Math.max(activeInterval.value, cooldownBuffer.value, 120));
+
     if (adPodQueue.value && currentPodIndex.value < adPodQueue.value.length - 1) {
       playPodAdAtIndex(currentPodIndex.value + 1);
     } else {
@@ -370,6 +457,8 @@ export function useAdsEngine(adType, options = {}) {
 
   const cleanupAds = () => {
     clearInterval(adTimer);
+    isAdPlaying.value = false;
+    isAdLoading.value = false;
   };
 
   return { 
