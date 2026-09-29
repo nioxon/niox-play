@@ -366,7 +366,7 @@ onUnmounted(() => {
           v-if="currentAd?.url && !currentAd.url.includes('.jpg') && !currentAd.url.includes('.png') && !currentAd.url.includes('.jpeg') && !currentAd.url.includes('.webp')"
           ref="adVideoRef" 
           :src="currentAd.url" 
-          autoplay
+          preload="auto"
           playsinline 
           @timeupdate="onAdTimeUpdate"
           @ended="onAdEnded"

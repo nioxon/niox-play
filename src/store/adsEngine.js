@@ -253,12 +253,14 @@ export function useAdsEngine(adType, options = {}) {
         playPromise.then(() => {
           logTelemetry('impression', 0, false);
         }).catch((err) => {
-          if (err.name === 'NotAllowedError') {
-            // Unmuted autoplay blocked by browser policy; mute and retry smoothly
+          if (err.name === 'NotAllowedError' || err.name === 'NotSupportedError') {
+            // Browser autoplay policy blocked unmuted playback; mute and retry smoothly
             vid.muted = true;
             vid.play().then(() => {
               logTelemetry('impression', 0, false);
-            }).catch(() => {});
+            }).catch((retryErr) => {
+              console.warn('Ad muted playback also prevented:', retryErr);
+            });
           } else if (err.name === 'AbortError') {
             // Handled harmless browser stream interruption
           } else {
@@ -383,7 +385,6 @@ export function useAdsEngine(adType, options = {}) {
       try {
         adVideoRef.value.pause();
         adVideoRef.value.removeAttribute('src');
-        adVideoRef.value.load();
       } catch (e) {}
     }
 
@@ -442,7 +443,13 @@ export function useAdsEngine(adType, options = {}) {
 
   const onAdError = (err) => {
     if (!isAdPlaying.value) return;
-    console.warn('Ad media playback error or missing file, seamlessly skipping ad:', err);
+    const vid = adVideoRef.value;
+    // Suppress error if video element is already detached or has empty/cleared src
+    if (!vid || !vid.currentSrc || vid.currentSrc === window.location.href) {
+      return;
+    }
+
+    console.warn('Ad media playback error or missing file, seamlessly skipping ad:', err, vid.error ? { code: vid.error.code, message: vid.error.message } : null, vid.currentSrc);
     clearInterval(adTimer);
 
     // Bump nextAdTime to prevent continuous immediate error loops
