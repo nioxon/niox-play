@@ -329,7 +329,11 @@ onMounted(async () => {
 
           <!-- Category Legend with % -->
           <div class="flex flex-col gap-1.5 w-full text-xs">
+            <div v-if="!wallet.categoryBreakdown.value || wallet.categoryBreakdown.value.length === 0" class="text-xs text-slate-500 text-center py-4">
+              No category activity yet
+            </div>
             <div 
+              v-else
               v-for="item in wallet.categoryBreakdown.value" 
               :key="item.category"
               class="flex items-center justify-between p-1.5 rounded-lg bg-white/[0.02]"
@@ -445,7 +449,11 @@ onMounted(async () => {
 
       <!-- Transaction List -->
       <div class="divide-y divide-white/5 mt-2">
+        <div v-if="filteredTransactions.length === 0" class="py-12 text-center text-slate-500 text-xs font-medium">
+          No transactions yet. Earn coins by watching videos, checking in daily, or booking bus trips!
+        </div>
         <div 
+          v-else
           v-for="txn in filteredTransactions" 
           :key="txn.id"
           class="py-3.5 flex items-center justify-between gap-3 group hover:bg-white/[0.02] px-2 rounded-xl transition-colors"

@@ -895,7 +895,11 @@ onMounted(() => {
               <router-link to="/wallet" class="text-xs font-bold text-yellow-400 hover:underline">View All</router-link>
             </div>
             <div class="space-y-2 overflow-y-auto max-h-60 pr-1 custom-scrollbar">
+              <div v-if="!wallet.transactions.value || wallet.transactions.value.length === 0" class="text-xs text-slate-500 text-center py-4">
+                No recent transactions
+              </div>
               <div 
+                v-else
                 v-for="txn in wallet.transactions.value.slice(0, 4)" 
                 :key="txn.id"
                 class="p-2.5 rounded-xl bg-white/[0.03] border border-white/5 flex items-center justify-between"

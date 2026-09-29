@@ -9,77 +9,8 @@ const isClaimedToday = ref(false);
 const isLoading = ref(false);
 const isSyncing = ref(false);
 
-const categoryBreakdown = ref([
-  { category: 'Travel', amount: 200, percentage: 35.0 },
-  { category: 'NioxPlay', amount: 120, percentage: 21.0 },
-  { category: 'Dining', amount: 100, percentage: 17.5 },
-  { category: 'Edge Network', amount: 75, percentage: 13.0 },
-  { category: 'Reward', amount: 55, percentage: 9.5 },
-  { category: 'Ad Profit Share', amount: 30, percentage: 4.0 },
-]);
-
-const transactions = ref([
-  {
-    id: 'TXN-90812',
-    title: 'TakeBus Ticket Cashback',
-    category: 'Travel',
-    type: 'earned',
-    amount: 50,
-    date: 'Today, 02:45 PM',
-    status: 'Completed',
-    desc: 'Patna to Siliguri AC Sleeper (PNR: TB-789012)'
-  },
-  {
-    id: 'TXN-90784',
-    title: 'Daily Streaming Streak',
-    category: 'NioxPlay',
-    type: 'earned',
-    amount: 15,
-    date: 'Today, 11:30 AM',
-    status: 'Completed',
-    desc: 'Watched 30+ mins of Blockbuster Movies'
-  },
-  {
-    id: 'TXN-90652',
-    title: 'Highway Food Halt Discount',
-    category: 'Dining',
-    type: 'spent',
-    amount: 100,
-    date: 'Yesterday, 08:15 PM',
-    status: 'Redeemed',
-    desc: 'Discount applied at Sharma Highway Dhaba'
-  },
-  {
-    id: 'TXN-90511',
-    title: 'Onboard Bus Wi-Fi Sync Bonus',
-    category: 'Edge Network',
-    type: 'earned',
-    amount: 25,
-    date: '18 Sep, 04:20 PM',
-    status: 'Completed',
-    desc: 'Zero-data edge entertainment connection'
-  },
-  {
-    id: 'TXN-90420',
-    title: 'TakeBus Festival Voucher',
-    category: 'Travel',
-    type: 'spent',
-    amount: 150,
-    date: '16 Sep, 01:10 PM',
-    status: 'Redeemed',
-    desc: 'Redeemed for flat ₹15 off bus booking'
-  },
-  {
-    id: 'TXN-90301',
-    title: 'New Passenger Welcome Gift',
-    category: 'Reward',
-    type: 'earned',
-    amount: 100,
-    date: '14 Sep, 10:00 AM',
-    status: 'Completed',
-    desc: 'Account activation on NIOX Ecosystem'
-  }
-]);
+const categoryBreakdown = ref([]);
+const transactions = ref([]);
 
 // Initialize from local storage cache or user profile
 if (typeof window !== 'undefined') {
