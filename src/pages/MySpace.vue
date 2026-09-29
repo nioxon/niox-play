@@ -5,6 +5,7 @@ import AuthService from '@/services/auth.service'
 import WatchlistService from '@/services/watchlist.service'
 import { useRouter } from 'vue-router'
 import { useAuth } from '@/store/useAuth'
+import { User } from 'lucide-vue-next'
 
 const { userId, setUser } = useAuth()
 const router = useRouter()
@@ -18,7 +19,7 @@ const profile = ref({
   name: '',
   email: '',
   phone: '',
-  avatar: 'https://i.pravatar.cc/250?img=11',
+  avatar: '',
   plan: 'Free',
   expiry: '-'
 })
@@ -49,7 +50,7 @@ const fetchProfileAndData = async () => {
       name: profileData.name || 'User',
       email: profileData.email || '',
       phone: profileData.phone || '',
-      avatar: profileData.user_image || 'https://i.pravatar.cc/250?img=11',
+      avatar: profileData.user_image || profileData.image || '',
       plan: profileData.plan_name || 'Free',
       expiry: profileData.plan_expiry || '-'
     }
@@ -170,7 +171,21 @@ onMounted(fetchProfileAndData)
         
         <!-- Glowing Avatar -->
         <div class="relative group" :class="{'cursor-pointer': isEditing}">
-          <img :src="previewImage || profile.avatar" alt="Profile" class="w-32 h-32 md:w-40 md:h-40 rounded-full border-4 border-blue-500 shadow-[0_0_40px_rgba(59,130,246,0.4)] object-cover transition-transform duration-500" :class="{'group-hover:scale-105': isEditing}" />
+          <img 
+            v-if="previewImage || profile.avatar" 
+            :src="previewImage || profile.avatar" 
+            alt="Profile" 
+            class="w-32 h-32 md:w-40 md:h-40 rounded-full border-4 border-blue-500 shadow-[0_0_40px_rgba(59,130,246,0.4)] object-cover transition-transform duration-500" 
+            :class="{'group-hover:scale-105': isEditing}" 
+            @error="profile.avatar = ''"
+          />
+          <div 
+            v-else 
+            class="w-32 h-32 md:w-40 md:h-40 rounded-full border-4 border-blue-500 shadow-[0_0_40px_rgba(59,130,246,0.4)] bg-blue-600/20 text-blue-400 flex items-center justify-center transition-transform duration-500 shadow-inner"
+            :class="{'group-hover:scale-105': isEditing}"
+          >
+            <User class="w-16 h-16 md:w-20 md:h-20" />
+          </div>
           
           <!-- Edit Photo Overlay -->
           <label v-if="isEditing" class="absolute inset-0 flex items-center justify-center bg-black/50 rounded-full opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer m-1 border-4 border-transparent">

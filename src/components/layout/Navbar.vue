@@ -2,10 +2,11 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '@/store/useAuth'
+import { useWallet } from '@/store/useWallet'
 import { connectionState, checkEdgeConnectivity } from '@/store/api'
 import { 
   Home, Film, Tv, Flame, Bus, User, Search, 
-  Wifi, Cloud, Ticket, Utensils, Sparkles, LogOut, LogIn,
+  Wifi, Cloud, Ticket, Utensils, Sparkles, LogOut, LogIn, Lock,
   Menu, X, ExternalLink, Bookmark, Compass, Radio,
   Layers, ChevronRight, ShieldCheck, HelpCircle, Laptop, Coins, QrCode
 } from 'lucide-vue-next'
@@ -15,7 +16,16 @@ const isSidebarOpen = ref(false)
 const route = useRoute()
 const router = useRouter()
 const { isAuthenticated, logout, user } = useAuth()
+const { nioxCoinBalance, fetchWallet } = useWallet()
 const isProbing = ref(false)
+
+const walletAmount = computed(() => {
+  const direct = user.value?.wallet_balance ?? user.value?.niox_coins ?? user.value?.coins
+  if (direct !== undefined && direct !== null && !isNaN(parseInt(direct, 10))) {
+    return parseInt(direct, 10)
+  }
+  return nioxCoinBalance.value || 0
+})
 
 const handleScroll = () => {
   isScrolled.value = window.scrollY > 25
@@ -126,6 +136,13 @@ const openTakeBus = () => {
 
 onMounted(() => {
   window.addEventListener('scroll', handleScroll)
+  if (isAuthenticated.value) {
+    fetchWallet()
+  }
+})
+
+watch(() => isAuthenticated.value, (authed) => {
+  if (authed) fetchWallet()
 })
 
 onUnmounted(() => {
@@ -171,7 +188,7 @@ onUnmounted(() => {
         class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-gradient-to-r from-yellow-500/20 to-amber-500/20 text-yellow-300 border border-yellow-500/40 shadow-[0_0_12px_rgba(234,179,8,0.25)] active:scale-95 transition-all"
       >
         <Coins class="w-3.5 h-3.5 text-yellow-400 animate-pulse" />
-        <span class="text-[11px] font-extrabold tracking-wide">Wallet</span>
+        <span class="text-[11px] font-extrabold tracking-wide">{{ isAuthenticated ? `${walletAmount} Coins` : 'Wallet' }}</span>
       </router-link>
 
       <!-- Connectivity Edge Badge -->
@@ -242,7 +259,20 @@ onUnmounted(() => {
       <div class="p-3.5 rounded-2xl bg-gradient-to-br from-white/[0.07] to-white/[0.02] border border-white/10 shadow-lg">
         <div v-if="isAuthenticated" class="space-y-3">
           <div class="flex items-center gap-3">
-            <img :src="user?.user_image || 'https://i.pravatar.cc/100?img=11'" alt="User" class="w-11 h-11 rounded-full border-2 border-blue-500/50 object-cover shadow-md" />
+            <!-- User Avatar (Image or Circular User SVG Icon fallback) -->
+            <img 
+              v-if="user?.user_image || user?.image || user?.avatar" 
+              :src="user.user_image || user.image || user.avatar" 
+              alt="User" 
+              class="w-11 h-11 rounded-full border-2 border-blue-500/50 object-cover shadow-md shrink-0" 
+              @error="e => e.target.style.display = 'none'"
+            />
+            <div 
+              v-else 
+              class="w-11 h-11 rounded-full border-2 border-blue-500/50 bg-blue-600/20 text-blue-400 flex items-center justify-center shadow-md shrink-0"
+            >
+              <User class="w-6 h-6" />
+            </div>
             <div class="flex-1 min-w-0">
               <h3 class="text-sm font-bold text-white truncate">{{ user?.name || 'Valued Passenger' }}</h3>
               <p class="text-[11px] text-gray-400 truncate">{{ user?.phone ? `+91 ${user.phone}` : (user?.email || 'NIOX Member') }}</p>
@@ -263,7 +293,7 @@ onUnmounted(() => {
                 <Coins class="w-4 h-4" />
               </div>
               <div>
-                <span class="text-xs font-black text-white">580 NioxCoins</span>
+                <span class="text-xs font-black text-white">{{ walletAmount }} NioxCoins</span>
                 <span class="text-[10px] text-yellow-400/80 block">Tap for QR & CashBack</span>
               </div>
             </div>
@@ -296,6 +326,20 @@ onUnmounted(() => {
           <span class="text-[10px] font-black uppercase tracking-widest text-blue-400">NioxPlay Entertainment</span>
           <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300">Streaming</span>
         </div>
+
+        <!-- 🔍 Search (ON TOP) -->
+        <router-link 
+          to="/search" 
+          @click="closeSidebar"
+          class="flex items-center justify-between p-2.5 rounded-xl transition-all"
+          :class="route.path === '/search' ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30 font-bold' : 'text-blue-400/90 hover:bg-blue-600/10'"
+        >
+          <div class="flex items-center gap-3">
+            <Search class="w-4 h-4 text-blue-400" />
+            <span class="text-xs font-bold text-blue-300">Search Catalog</span>
+          </div>
+          <span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 font-bold">Quick</span>
+        </router-link>
         
         <!-- Home -->
         <router-link 
@@ -362,7 +406,7 @@ onUnmounted(() => {
             <Coins class="w-4 h-4 text-yellow-400" />
             <span class="text-xs font-bold text-yellow-300">Passenger Wallet & QR</span>
           </div>
-          <span class="text-[10px] px-1.5 py-0.5 rounded bg-yellow-500/20 text-yellow-300 font-bold">580 Coins</span>
+          <span class="text-[10px] px-1.5 py-0.5 rounded bg-yellow-500/20 text-yellow-300 font-bold">{{ walletAmount }} Coins</span>
         </router-link>
 
         <!-- My Watchlist -->
@@ -533,6 +577,12 @@ onUnmounted(() => {
 
     <!-- Nav Links -->
     <nav class="flex flex-col space-y-1.5 w-full px-3 flex-grow overflow-y-auto custom-scrollbar">
+      <!-- 🔍 Search (ON TOP) -->
+      <router-link to="/search" class="flex items-center w-full p-3 rounded-xl transition-all duration-300 relative group/link" :class="route.path === '/search' ? 'text-white bg-blue-600/20 border border-blue-500/30 shadow-[0_0_15px_rgba(59,130,246,0.3)]' : 'text-blue-400/90 hover:text-blue-300 hover:bg-blue-600/10'">
+        <div class="w-8 flex justify-center items-center flex-shrink-0"><Search class="w-5 h-5 text-blue-400 group-hover/link:scale-110 transition-transform" /></div>
+        <span class="font-bold text-[14px] opacity-0 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap ml-3 text-blue-300">Search</span>
+      </router-link>
+
       <!-- 1. Home -->
       <router-link to="/" class="flex items-center w-full p-3 rounded-xl transition-all duration-300 relative group/link" :class="route.path === '/' ? 'text-white bg-blue-600/20 border border-blue-500/30' : 'text-gray-400 hover:text-white hover:bg-white/5'">
         <div class="w-8 flex justify-center items-center flex-shrink-0"><Home class="w-5 h-5" /></div>
@@ -595,12 +645,6 @@ onUnmounted(() => {
         </div>
       </button>
 
-      <!-- 8. Search -->
-      <router-link to="/search" class="flex items-center w-full p-3 rounded-xl transition-all duration-300 relative group/link" :class="route.path === '/search' ? 'text-white bg-blue-600/20 border border-blue-500/30' : 'text-gray-400 hover:text-white hover:bg-white/5'">
-        <div class="w-8 flex justify-center items-center flex-shrink-0"><Search class="w-5 h-5" /></div>
-        <span class="font-bold text-[14px] opacity-0 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap ml-3">Search</span>
-      </router-link>
-
       <!-- 9. MySpace -->
       <router-link to="/myspace" class="flex items-center w-full p-3 rounded-xl transition-all duration-300 relative group/link" :class="route.path === '/myspace' ? 'text-white bg-blue-600/20 border border-blue-500/30' : 'text-gray-400 hover:text-white hover:bg-white/5'">
         <div class="w-8 flex justify-center items-center flex-shrink-0"><User class="w-5 h-5" /></div>
@@ -608,14 +652,48 @@ onUnmounted(() => {
       </router-link>
     </nav>
 
-    <!-- Profile Avatar / Sign Out -->
-    <div class="mt-auto px-3 w-full pb-2">
-      <button @click="handleAuthAction" class="flex items-center w-full p-3 rounded-xl transition-all duration-300 relative group/link text-gray-400 hover:text-white hover:bg-white/5">
+    <!-- Bottom: User Profile Link & Logout Option with Lock Icon on Desktop -->
+    <div class="mt-auto px-3 w-full pb-2 space-y-1 border-t border-white/5 pt-3">
+      <!-- Profile Link with Avatar or Circular User SVG Icon fallback -->
+      <router-link 
+        v-if="isAuthenticated" 
+        to="/myspace" 
+        class="flex items-center w-full p-2.5 rounded-xl transition-all duration-300 relative group/link" 
+        :class="route.path === '/myspace' ? 'text-white bg-blue-600/20 border border-blue-500/30' : 'text-gray-400 hover:text-white hover:bg-white/5'"
+        title="My Space Profile"
+      >
         <div class="w-8 flex justify-center items-center flex-shrink-0">
-          <img :src="user?.user_image || 'https://i.pravatar.cc/100?img=11'" alt="Profile" class="w-7 h-7 rounded-full border border-gray-600 group-hover/link:border-white object-cover" />
+          <img 
+            v-if="user?.user_image || user?.image || user?.avatar" 
+            :src="user.user_image || user.image || user.avatar" 
+            alt="Profile" 
+            class="w-7 h-7 rounded-full border-2 border-blue-500/50 object-cover shadow-sm" 
+            @error="e => e.target.style.display = 'none'"
+          />
+          <div 
+            v-else 
+            class="w-7 h-7 rounded-full border border-blue-500/50 bg-blue-600/20 text-blue-400 flex items-center justify-center shadow-inner"
+          >
+            <User class="w-4 h-4" />
+          </div>
         </div>
-        <span class="font-bold text-[14px] opacity-0 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap ml-3">
-          {{ isAuthenticated ? 'Sign Out' : 'Sign In' }}
+        <span class="font-bold text-[13px] opacity-0 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap ml-3 truncate text-gray-200">
+          {{ user?.name || 'My Space' }}
+        </span>
+      </router-link>
+
+      <!-- Logout / Login Option with Lock Icon -->
+      <button 
+        @click="handleAuthAction" 
+        class="flex items-center w-full p-2.5 rounded-xl transition-all duration-300 relative group/link text-gray-400 hover:text-red-400 hover:bg-red-500/10 cursor-pointer"
+        :title="isAuthenticated ? 'Logout' : 'Sign In'"
+      >
+        <div class="w-8 flex justify-center items-center flex-shrink-0">
+          <Lock v-if="isAuthenticated" class="w-5 h-5 text-gray-400 group-hover/link:text-red-400 transition-colors" />
+          <LogIn v-else class="w-5 h-5 text-gray-400 group-hover/link:text-blue-400 transition-colors" />
+        </div>
+        <span class="font-bold text-[13px] opacity-0 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap ml-3">
+          {{ isAuthenticated ? 'Logout' : 'Sign In' }}
         </span>
       </button>
     </div>

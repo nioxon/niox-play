@@ -3,7 +3,7 @@ import axios from 'axios';
 import { useAuth } from './useAuth';
 import { connectionState } from './api';
 
-const nioxCoinBalance = ref(580);
+const nioxCoinBalance = ref(0);
 const streakDay = ref(1);
 const isClaimedToday = ref(false);
 const isLoading = ref(false);
@@ -81,10 +81,20 @@ const transactions = ref([
   }
 ]);
 
-// Initialize from local storage cache
+// Initialize from local storage cache or user profile
 if (typeof window !== 'undefined') {
   const cachedBal = localStorage.getItem('niox_wallet_balance');
-  if (cachedBal) nioxCoinBalance.value = parseInt(cachedBal, 10);
+  if (cachedBal !== null && !isNaN(parseInt(cachedBal, 10))) {
+    nioxCoinBalance.value = parseInt(cachedBal, 10);
+  } else {
+    try {
+      const user = JSON.parse(localStorage.getItem('niox_user') || '{}');
+      const userBal = user.wallet_balance ?? user.niox_coins ?? user.coins;
+      if (userBal !== undefined && userBal !== null && !isNaN(parseInt(userBal, 10))) {
+        nioxCoinBalance.value = parseInt(userBal, 10);
+      }
+    } catch {}
+  }
 }
 
 export function useWallet() {
@@ -113,6 +123,11 @@ export function useWallet() {
    * 🔄 Fetch real wallet details from API
    */
   const fetchWallet = async () => {
+    const directBal = user.value?.wallet_balance ?? user.value?.niox_coins ?? user.value?.coins;
+    if (directBal !== undefined && directBal !== null && !isNaN(parseInt(directBal, 10))) {
+      nioxCoinBalance.value = parseInt(directBal, 10);
+    }
+
     const token = user.value?.token;
     if (!token) return;
 
