@@ -212,8 +212,15 @@ export function useAdsEngine(adType, options = {}) {
     clearInterval(adTimer);
 
     // If media URL is missing or dummy placeholder, advance immediately
-    if (!mediaUrl || mediaUrl.includes('placeholder') || mediaUrl.includes('nioxplay.com') || mediaUrl.includes('blob:')) {
-      console.warn('Ad has no playable media URL or is placeholder, advancing...');
+    const isPlaceholder = !mediaUrl || 
+      mediaUrl.trim() === '' || 
+      mediaUrl.includes('placeholder') || 
+      mediaUrl.includes('example.com') || 
+      mediaUrl.includes('BigBuckBunny') || 
+      mediaUrl.startsWith('blob:');
+
+    if (isPlaceholder) {
+      console.warn('Ad has no playable media URL or is placeholder, advancing...', mediaUrl);
       if (currentPodIndex.value < adPodQueue.value.length - 1) {
         playPodAdAtIndex(currentPodIndex.value + 1);
       } else {

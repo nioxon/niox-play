@@ -129,12 +129,19 @@ export function useWallet() {
     }
 
     const token = user.value?.token;
-    if (!token) return;
+    const phone = user.value?.phone || user.value?.mobile || '';
+
+    if (!token && !phone) return;
 
     isLoading.value = true;
     try {
+      const headers = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      if (phone) headers['X-Passenger-Phone'] = phone;
+
       const res = await axios.get('https://master-api.nioxon.cloud/api/v1/passenger/auth/wallet', {
-        headers: { Authorization: `Bearer ${token}` }
+        params: phone ? { phone, mobile: phone } : {},
+        headers
       });
       if (res.data?.success && res.data?.data) {
         const d = res.data.data;
@@ -146,7 +153,7 @@ export function useWallet() {
         localStorage.setItem('niox_wallet_balance', String(d.balance));
       }
     } catch (err) {
-      console.warn('Could not fetch cloud wallet, using local cached ledger:', err);
+      console.log('[useWallet] Cloud wallet fallback to local cached ledger');
     } finally {
       isLoading.value = false;
     }
@@ -159,10 +166,19 @@ export function useWallet() {
     if (isClaimedToday.value) return { success: false, message: 'Already claimed today' };
 
     const token = user.value?.token;
-    if (token) {
+    const phone = user.value?.phone || user.value?.mobile || '';
+
+    if (token || phone) {
       try {
-        const res = await axios.post('https://master-api.nioxon.cloud/api/v1/passenger/auth/wallet/claim-daily', {}, {
-          headers: { Authorization: `Bearer ${token}` }
+        const headers = {};
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+        if (phone) headers['X-Passenger-Phone'] = phone;
+
+        const res = await axios.post('https://master-api.nioxon.cloud/api/v1/passenger/auth/wallet/claim-daily', {
+          phone,
+          mobile: phone
+        }, {
+          headers
         });
         if (res.data?.success) {
           nioxCoinBalance.value = res.data.data.new_balance;
@@ -173,7 +189,7 @@ export function useWallet() {
           return { success: true, message: res.data.message };
         }
       } catch (err) {
-        console.warn('Cloud claim failed, buffering locally:', err);
+        console.log('[useWallet] Cloud claim deferred, buffering locally');
       }
     }
 
@@ -245,7 +261,7 @@ export function useWallet() {
     if (!queue.length || isSyncing.value) return;
 
     const token = user.value?.token;
-    if (!token) return;
+    const phone = user.value?.phone || user.value?.mobile || '';
 
     // Check if we are online / in cloud mode
     if (connectionState.mode === 'LOCAL_BUS_EDGE' && !navigator.onLine) {
@@ -255,10 +271,17 @@ export function useWallet() {
 
     isSyncing.value = true;
     try {
+      const headers = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      if (phone) headers['X-Passenger-Phone'] = phone;
+
       const res = await axios.post('https://master-api.nioxon.cloud/api/v1/passenger/auth/wallet/sync-offline', {
-        transactions: queue
+        transactions: queue,
+        events: queue,
+        phone,
+        mobile: phone
       }, {
-        headers: { Authorization: `Bearer ${token}` }
+        headers
       });
 
       if (res.data?.success) {
@@ -267,7 +290,7 @@ export function useWallet() {
         await fetchWallet();
       }
     } catch (err) {
-      console.warn('[WalletSync] Offline flush retry scheduled later:', err);
+      console.log('[WalletSync] Offline sync deferred:', err.message || err);
     } finally {
       isSyncing.value = false;
     }
