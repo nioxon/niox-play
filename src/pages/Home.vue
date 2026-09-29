@@ -43,19 +43,24 @@ onMounted(async () => {
     
     // Map the slider data for the HeroBanner
     const sliderList = homeData.slider || homeData.banners || []
-    const mappedSliders = sliderList.map(item => ({
-      id: item.id || item.slider_post_id,
-      title: item.title || item.slider_title,
-      type: (item.type || item.slider_type)?.toLowerCase() === 'shows' ? 'show' : 'movie',
-      image: resolveImage(item.image || item.slider_image),
-      quality: item.quality || item.video_access || 'HD',
-      rating: item.rating || item.lang_cat_name || 'U/A 16+',
-      description: decodeHtml(item.slider_desc || ''),
-      trailer: item.slider_video || '',
-      year: item.slider_duration || '',
-      seasons: item.slider_seasons || '',
-      isSponsored: false
-    }))
+    const mappedSliders = sliderList.map(item => {
+      const sType = (item.type || item.slider_type || '').toLowerCase()
+      const resolvedType = sType.includes('show') || sType.includes('series') ? 'show' : (sType.includes('masala') ? 'masala' : 'movie')
+      return {
+        id: item.id || item.slider_post_id,
+        title: item.title || item.slider_title,
+        type: resolvedType,
+        image: resolveImage(item.image || item.slider_image),
+        image_mobile: resolveImage(item.slider_image_mobile || item.mobile_image || item.image_mobile || item.slider_image_thumb || item.image || item.slider_image),
+        quality: item.quality || item.video_access || 'HD',
+        rating: item.rating || item.lang_cat_name || 'U/A 16+',
+        description: decodeHtml(item.slider_desc || ''),
+        trailer: item.slider_video || '',
+        year: item.slider_duration || '',
+        seasons: item.slider_seasons || '',
+        isSponsored: false
+      }
+    })
 
     // Ingest sponsored hero sliders if configured in nioxapi
     if (heroAdRes && (heroAdRes.image_url || heroAdRes.video_url || heroAdRes.ads?.length > 0)) {
@@ -69,6 +74,7 @@ onMounted(async () => {
           title: ad.title || 'Featured Special',
           type: 'ad',
           image: resolveImage(ad.image_url || ad.video_url),
+          image_mobile: resolveImage(ad.mobile_image_url || ad.thumbnail || ad.image_url || ad.video_url),
           quality: 'SPONSORED',
           rating: 'Ad',
           description: decodeHtml(ad.description || ''),

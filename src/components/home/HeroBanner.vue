@@ -24,6 +24,22 @@ const currentShow = computed(() => props.bannerData[currentIndex.value] || {})
 const isVisible = ref(false)
 const isWatchlistLoading = ref(false)
 
+const isMobile = ref(false)
+const updateScreenSize = () => {
+  if (typeof window !== 'undefined') {
+    isMobile.value = window.innerWidth < 768
+  }
+}
+
+const currentBannerImage = computed(() => {
+  const show = currentShow.value
+  if (!show) return ''
+  if (isMobile.value && show.image_mobile) {
+    return show.image_mobile
+  }
+  return show.image || show.image_mobile || ''
+})
+
 let interval
 let fadeTimeout
 
@@ -128,6 +144,8 @@ const handleTouchEnd = (e) => {
 }
 
 onMounted(() => {
+  updateScreenSize()
+  window.addEventListener('resize', updateScreenSize)
   setTimeout(() => {
     isVisible.value = true
     if (props.bannerData[0]?.isSponsored) {
@@ -180,6 +198,7 @@ const toggleWatchlist = async () => {
 }
 
 onUnmounted(() => {
+  window.removeEventListener('resize', updateScreenSize)
   clearInterval(interval)
   clearTimeout(fadeTimeout)
 })
@@ -191,7 +210,7 @@ onUnmounted(() => {
 
   <div 
     v-else
-    class="relative w-full h-[65vh] md:h-[80vh] lg:h-[85vh] flex items-end md:items-center pb-24 md:pb-20 overflow-hidden group/hero"
+    class="relative w-full h-[70vh] sm:h-[75vh] md:h-[80vh] lg:h-[85vh] flex items-end md:items-center pb-24 md:pb-20 overflow-hidden group/hero"
     @touchstart="handleTouchStart"
     @touchend="handleTouchEnd"
   >
@@ -210,20 +229,36 @@ onUnmounted(() => {
       <div class="absolute inset-0 skeleton-shimmer z-0"></div>
       
       <div class="absolute inset-0 transition-opacity duration-700 ease-in-out z-10" :class="isVisible ? 'opacity-100' : 'opacity-0'">
-        <!-- Poster Thumbnail -->
-        <img 
-          :key="'img-' + currentShow.id"
-          :src="currentShow.image" 
-          :alt="currentShow.title" 
-          class="absolute inset-0 w-full h-full object-cover object-top transform transition-all duration-[15000ms] ease-out" 
-          :class="[isVisible ? 'scale-105 opacity-90' : 'scale-100 opacity-0']" 
-          @error="e => e.target.src='/assets/placeholder.png'"
-        />
+        <!-- Responsive Picture element: 16:9 on Desktop, 9:16 on Mobile -->
+        <picture class="absolute inset-0 w-full h-full block">
+          <!-- Mobile Screen: 9:16 Portrait Banner -->
+          <source 
+            media="(max-width: 767px)" 
+            :srcset="currentShow.image_mobile || currentShow.image" 
+          />
+          <!-- Desktop Screen: 16:9 Landscape Banner -->
+          <source 
+            media="(min-width: 768px)" 
+            :srcset="currentShow.image || currentShow.image_mobile" 
+          />
+          <img 
+            :key="'img-' + currentShow.id + (isMobile ? '-m' : '-d')"
+            :src="currentBannerImage" 
+            :alt="currentShow.title" 
+            class="absolute inset-0 w-full h-full object-cover transform transition-all duration-[15000ms] ease-out" 
+            :class="[
+              isMobile ? 'object-center' : 'object-top',
+              isVisible ? 'scale-105 opacity-90' : 'scale-100 opacity-0'
+            ]" 
+            @error="e => e.target.src='/assets/placeholder.png'"
+          />
+        </picture>
       </div>
+
       <!-- Gradients for blending -->
-      <div class="absolute inset-0 bg-gradient-to-r from-[#090a0f] via-[#090a0f]/70 to-transparent hidden md:block w-3/4 z-10"></div>
-      <div class="absolute inset-0 bg-gradient-to-t from-[#090a0f] via-[#090a0f]/30 to-transparent z-10"></div>
-      <div class="absolute bottom-0 w-full h-48 md:h-64 bg-gradient-to-t from-[#090a0f] via-[#090a0f]/95 to-transparent z-10"></div>
+      <div class="absolute inset-0 bg-gradient-to-r from-[#090a0f] via-[#090a0f]/80 to-transparent hidden md:block w-3/4 z-10"></div>
+      <div class="absolute inset-0 bg-gradient-to-t from-[#090a0f] via-[#090a0f]/35 to-transparent z-10"></div>
+      <div class="absolute bottom-0 w-full h-56 md:h-64 bg-gradient-to-t from-[#090a0f] via-[#090a0f]/95 to-transparent z-10"></div>
     </div>
 
 
