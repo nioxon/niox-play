@@ -77,7 +77,10 @@ export function useAdsEngine(adType, options = {}) {
         event: event, // impression, start, first_quartile, midpoint, third_quartile, complete, skip, click
         ad_id: String(ad.id),
         campaign_id: String(ad.campaign_id || ad.id),
+        campaign_name: ad.title || '',
+        title: ad.title || '',
         creative_id: String(ad.creative_id || ad.id),
+        video_url: ad.video_url || '',
         placement_type: 'video_player',
         pod_index: ad.podIndex || 1,
         total_pod_ads: ad.totalAds || 1,
