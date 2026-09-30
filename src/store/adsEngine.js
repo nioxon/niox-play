@@ -79,6 +79,7 @@ export function useAdsEngine(adType, options = {}) {
       const netContext = getNetworkContext();
 
       const payload = {
+        session_id: ad.sessionId || ('ad_sess_' + ad.id + '_' + Date.now()),
         event: event, // impression, start, first_quartile, midpoint, third_quartile, complete, skip, click
         ad_id: String(ad.id),
         campaign_id: String(ad.campaign_id || ad.id),
@@ -107,28 +108,26 @@ export function useAdsEngine(adType, options = {}) {
         played_at: new Date().toISOString()
       };
 
-      // 1. Send directly to Master Core API for Creator Profit Sharing & Wallet Earnings
+      // 1. Post to unified OTT ad tracking endpoint (records local counters & forwards once to Master API)
       try {
-        const masterApiBase = typeof window !== 'undefined' && (
-          window.location.hostname === 'nioxplay.com' ||
-          window.location.hostname.endsWith('.nioxplay.com') ||
-          window.location.hostname.endsWith('.nioxon.cloud') ||
-          window.location.hostname.endsWith('.nioxon.ink')
-        )
-          ? 'https://master-api.nioxon.cloud/api/v1'
-          : (import.meta.env.VITE_NIOX_API_URL || 'https://master-api.nioxon.cloud/api/v1');
+        await postNioxData('/ad_track', payload);
+      } catch (err) {
+        // Fallback: If OTT local endpoint failed and on live web, post directly to Master Core API
+        if (!netContext.is_local_bus) {
+          try {
+            const masterApiBase = typeof window !== 'undefined' && (
+              window.location.hostname === 'nioxplay.com' ||
+              window.location.hostname.endsWith('.nioxplay.com') ||
+              window.location.hostname.endsWith('.nioxon.cloud') ||
+              window.location.hostname.endsWith('.nioxon.ink')
+            )
+              ? 'https://master-api.nioxon.cloud/api/v1'
+              : (import.meta.env.VITE_NIOX_API_URL || 'https://master-api.nioxon.cloud/api/v1');
 
-        axios.post(`${masterApiBase}/ads/track`, payload).catch(() => {});
-      } catch (err) {}
-
-      // 2. Send to both local ad_track and fallback endpoints
-      await postNioxData('/ad_track', payload).catch(() => {
-        if (event === 'impression') {
-          return postNioxData('/ad_impression', payload);
-        } else if (event === 'click') {
-          return postNioxData('/ad_click', payload);
+            await axios.post(`${masterApiBase}/ads/track`, payload).catch(() => {});
+          } catch (e) {}
         }
-      });
+      }
     } catch (e) { 
       console.warn(`Failed to log ad telemetry (${event}):`, e);
     }
@@ -203,11 +202,13 @@ export function useAdsEngine(adType, options = {}) {
 
     const skipSeconds = adData.skip_time !== undefined && adData.skip_time !== null ? Number(adData.skip_time) : 5;
     const mediaUrl = adData.video_url || adData.url || adData.file_url || '';
+    const adSessionToken = 'ad_sess_' + (adData.campaign_id || adData.id || '1') + '_' + Date.now() + '_' + Math.random().toString(36).substring(2, 9);
 
     currentAd.value = {
       id: String(adData.id || adData.ad_id || '1'),
       campaign_id: String(adData.campaign_id || adData.id || '1'),
       creative_id: String(adData.creative_id || adData.id || '1'),
+      sessionId: adSessionToken,
       url: mediaUrl,
       title: adData.title || adData.ad_title || 'Advertisement',
       description: adData.description || adData.ad_description || '',
