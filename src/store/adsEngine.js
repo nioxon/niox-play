@@ -1,6 +1,6 @@
 import { ref, nextTick } from 'vue'
 import axios from 'axios'
-import { postNioxData } from './api'
+import { postNioxData, connectionState } from './api'
 import { useWallet } from './useWallet'
 
 export function useAdsEngine(adType, options = {}) {
@@ -82,6 +82,8 @@ export function useAdsEngine(adType, options = {}) {
         creative_id: String(ad.creative_id || ad.id),
         video_url: ad.video_url || '',
         placement_type: 'video_player',
+        delivery_channel: connectionState?.isLocalBus ? 'bus_transit' : 'web_online',
+        network_type: connectionState?.mode === 'LOCAL_BUS_EDGE' ? 'bus_local' : 'cloud_web',
         pod_index: ad.podIndex || 1,
         total_pod_ads: ad.totalAds || 1,
         content_id: telemetry.content_id,
@@ -91,6 +93,8 @@ export function useAdsEngine(adType, options = {}) {
         mobile: telemetry.mobile,
         user_phone: telemetry.mobile,
         seat_number: telemetry.seat_number,
+        bus_id: localStorage.getItem('niox_bus_id') || null,
+        bus_number: localStorage.getItem('niox_bus_number') || null,
         device_id: telemetry.device_id,
         watch_duration: Math.round(duration),
         completed: isCompleted,
