@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { postNioxData } from '@/store/api';
+import { postNioxData, getNetworkContext } from '@/store/api';
 
 const getMasterApiBase = () => {
   if (typeof window !== 'undefined') {
@@ -69,16 +69,30 @@ export default {
   /**
    * 🎬 Real-time content view recording to Master Cloud API
    * Syncs views, watch duration, and creator yield directly to Admin & Creator panels
+   * Strictly attributes content playback to local bus server ONLY when connected to local bus Wi-Fi;
+   * otherwise attributes to web online.
    */
   recordStreamView(payload = {}) {
+    const netContext = getNetworkContext();
+    const enrichedPayload = {
+      ...payload,
+      delivery_channel: netContext.delivery_channel,
+      network_type: netContext.network_type,
+      is_local_bus: netContext.is_local_bus,
+      bus_id: netContext.bus_id,
+      bus_number: netContext.bus_number,
+      seat_number: netContext.seat_number,
+      platform: netContext.is_local_bus ? 'bus_local_server' : 'web',
+    };
+
     try {
       const masterUrl = `${getMasterApiBase()}/content/view`;
-      axios.post(masterUrl, payload).catch((err) => {
+      axios.post(masterUrl, enrichedPayload).catch((err) => {
         console.warn('Master stream view tracking buffered:', err?.message);
       });
     } catch (e) {}
 
     // Fallback to local/OTT endpoint
-    return postNioxData('/content/view', payload).catch(() => {});
+    return postNioxData('/content/view', enrichedPayload).catch(() => {});
   }
 };

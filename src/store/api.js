@@ -75,6 +75,31 @@ if (typeof window !== 'undefined') {
   window.addEventListener('online', () => checkEdgeConnectivity());
 }
 
+/**
+ * 🚌 Determines if the app is genuinely connected to an onboard Bus Wi-Fi local server
+ * Strictly returns true ONLY when pinging candidate local IP/URL succeeds
+ */
+export const isLocalBusConnected = () => {
+  return Boolean(connectionState.isLocalBus && connectionState.mode === 'LOCAL_BUS_EDGE');
+};
+
+/**
+ * 📡 Returns authoritative network context for telemetry, ad impressions, and content views
+ * Ensures ads and content are considered running on local bus server ONLY when connected via Wi-Fi to local IP/URL.
+ * Otherwise, strictly attributes to 'web_online' and forces bus_id / seat_number to null.
+ */
+export const getNetworkContext = () => {
+  const isLocal = isLocalBusConnected();
+  return {
+    is_local_bus: isLocal,
+    delivery_channel: isLocal ? 'bus_transit' : 'web_online',
+    network_type: isLocal ? 'bus_local' : 'cloud_web',
+    bus_id: isLocal ? (localStorage.getItem('niox_bus_id') || null) : null,
+    bus_number: isLocal ? (localStorage.getItem('niox_bus_number') || null) : null,
+    seat_number: isLocal ? (localStorage.getItem('niox_seat_number') || localStorage.getItem('seat_number') || null) : null,
+  };
+};
+
 export const getBaseUrl = () => {
   if (connectionState.isLocalBus && connectionState.apiBase && !connectionState.apiBase.includes('nioxplay.com')) {
     return connectionState.apiBase;

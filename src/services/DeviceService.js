@@ -1,4 +1,4 @@
-import { postNioxData, getNioxData } from '@/store/api';
+import { postNioxData, getNioxData, getNetworkContext } from '@/store/api';
 
 export default {
   syncDevice(deviceId, model) {
@@ -8,10 +8,28 @@ export default {
     return postNioxData('/device/sync-logs', { device_id: deviceId, logs });
   },
   logImpression(adId, deviceId) {
-    return postNioxData('/device/impression', { ad_id: adId, device_id: deviceId });
+    const netContext = getNetworkContext();
+    return postNioxData('/device/impression', { 
+      ad_id: adId, 
+      device_id: deviceId,
+      delivery_channel: netContext.delivery_channel,
+      network_type: netContext.network_type,
+      is_local_bus: netContext.is_local_bus,
+      bus_id: netContext.bus_id,
+      seat_number: netContext.seat_number,
+    });
   },
   logClick(adId, deviceId) {
-    return postNioxData('/device/click', { ad_id: adId, device_id: deviceId });
+    const netContext = getNetworkContext();
+    return postNioxData('/device/click', { 
+      ad_id: adId, 
+      device_id: deviceId,
+      delivery_channel: netContext.delivery_channel,
+      network_type: netContext.network_type,
+      is_local_bus: netContext.is_local_bus,
+      bus_id: netContext.bus_id,
+      seat_number: netContext.seat_number,
+    });
   },
   playAd(adId) {
     return getNioxData(`/device/play-ad/${adId}`);

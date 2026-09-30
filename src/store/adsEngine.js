@@ -1,6 +1,6 @@
 import { ref, nextTick } from 'vue'
 import axios from 'axios'
-import { postNioxData, connectionState } from './api'
+import { postNioxData, connectionState, getNetworkContext, isLocalBusConnected } from './api'
 import { useWallet } from './useWallet'
 
 export function useAdsEngine(adType, options = {}) {
@@ -53,11 +53,13 @@ export function useAdsEngine(adType, options = {}) {
       storedUser = JSON.parse(localStorage.getItem('niox_user') || 'null');
     } catch (e) {}
 
+    const netContext = getNetworkContext();
+
     return {
       user_id: storedUser?.id || storedUser?.user_id || null,
       mobile: storedUser?.phone || storedUser?.mobile || localStorage.getItem('niox_passenger_phone') || null,
-      seat_number: localStorage.getItem('niox_seat_number') || localStorage.getItem('seat_number') || null,
-      device_id: localStorage.getItem('niox_device_id') || 'PASSENGER_APP',
+      seat_number: netContext.seat_number,
+      device_id: localStorage.getItem('niox_device_id') || (netContext.is_local_bus ? 'BUS_PASSENGER_DEVICE' : 'WEB_BROWSER'),
       content_id: options.contentId || options.movieId || options.seriesId || localStorage.getItem('niox_current_content_id') || null,
       content_title: options.contentTitle || localStorage.getItem('niox_current_content_title') || null,
       content_type: adType || options.contentType || 'movie'
@@ -66,12 +68,15 @@ export function useAdsEngine(adType, options = {}) {
 
   /**
    * Log Telemetry event with granular passenger mobile number, pod index, & quartiles
+   * Strictly marks as running on local bus server ONLY if connected to local bus Wi-Fi and pinging local IP/URL
    */
   const logTelemetry = async (event, duration = 0, isCompleted = false) => {
     try {
       const telemetry = getPassengerTelemetry();
       const ad = currentAd.value;
       if (!ad) return;
+
+      const netContext = getNetworkContext();
 
       const payload = {
         event: event, // impression, start, first_quartile, midpoint, third_quartile, complete, skip, click
@@ -82,8 +87,9 @@ export function useAdsEngine(adType, options = {}) {
         creative_id: String(ad.creative_id || ad.id),
         video_url: ad.video_url || '',
         placement_type: 'video_player',
-        delivery_channel: connectionState?.isLocalBus ? 'bus_transit' : 'web_online',
-        network_type: connectionState?.mode === 'LOCAL_BUS_EDGE' ? 'bus_local' : 'cloud_web',
+        delivery_channel: netContext.delivery_channel,
+        network_type: netContext.network_type,
+        is_local_bus: netContext.is_local_bus,
         pod_index: ad.podIndex || 1,
         total_pod_ads: ad.totalAds || 1,
         content_id: telemetry.content_id,
@@ -92,9 +98,9 @@ export function useAdsEngine(adType, options = {}) {
         user_id: telemetry.user_id,
         mobile: telemetry.mobile,
         user_phone: telemetry.mobile,
-        seat_number: telemetry.seat_number,
-        bus_id: localStorage.getItem('niox_bus_id') || null,
-        bus_number: localStorage.getItem('niox_bus_number') || null,
+        seat_number: netContext.seat_number,
+        bus_id: netContext.bus_id,
+        bus_number: netContext.bus_number,
         device_id: telemetry.device_id,
         watch_duration: Math.round(duration),
         completed: isCompleted,
@@ -316,13 +322,18 @@ export function useAdsEngine(adType, options = {}) {
       const telemetry = getPassengerTelemetry();
       const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('TIMEOUT')), 2500));
       
+      const netContext = getNetworkContext();
       const fetchAdPromise = postNioxData('/ads', { 
         placement: 'video_player',
         ad_type: adType,
         content_type: adType,
         content_id: telemetry.content_id,
         user_phone: telemetry.mobile,
-        mobile: telemetry.mobile
+        mobile: telemetry.mobile,
+        delivery_channel: netContext.delivery_channel,
+        network_type: netContext.network_type,
+        is_local_bus: netContext.is_local_bus,
+        bus_id: netContext.bus_id,
       });
       
       const response = await Promise.race([fetchAdPromise, timeoutPromise]);
