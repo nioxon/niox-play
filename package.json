@@ -9,7 +9,10 @@
     "preview": "vite preview",
     "cap:sync": "cap sync",
     "cap:android": "cap open android",
-    "cap:ios": "cap open ios"
+    "cap:ios": "cap open ios",
+    "build:android": "npm run build && npx cap sync android && (cd android && ./gradlew bundleRelease assembleRelease)",
+    "build:aab": "npm run build && npx cap sync android && (cd android && ./gradlew bundleRelease)",
+    "build:apk": "npm run build && npx cap sync android && (cd android && ./gradlew assembleRelease)"
   },
   "dependencies": {
     "@capacitor/android": "^7.0.1",
