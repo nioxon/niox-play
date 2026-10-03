@@ -72,13 +72,79 @@ const FALLBACK_PAGES = [
     category: 'Legal & Compliance',
     is_predefined: true,
     content: `<h2>Privacy Policy &amp; Data Security</h2>
-<p>This Privacy Policy outlines how NIOX Play collects, utilizes, and protects passenger information across our mobile application, web portals, and transit entertainment hubs.</p>
+<p><strong>Effective Date:</strong> January 1, 2026 | <strong>Last Updated:</strong> October 3, 2026</p>
+<p>Welcome to <strong>NIOX Play</strong>, operated by <strong>NIOXON Technology Pvt. Ltd.</strong> (“we”, “us”, or “our”). We are dedicated to safeguarding your personal data, protecting your privacy, and operating with total transparency across all our digital applications, web portals, onboard transit entertainment systems, and services.</p>
+<p>This Privacy Policy applies to our mobile application (<strong>NIOX Play</strong>), the <strong>TakeBus</strong> travel booking ecosystem, highway transit food halt services, and our zero-data in-bus edge streaming networks. This policy complies strictly with India’s <strong>Digital Personal Data Protection Act (DPDP Act, 2023)</strong> and <strong>Google Play Developer Data Safety &amp; Account Deletion Policies</strong>.</p>
 <h3>1. Information We Collect</h3>
-<p>We collect essential operational information including mobile phone number for OTP verification, travel booking details, and offline device identifier for edge streaming diagnostics.</p>
-<h3>2. Data Security & Storage</h3>
-<p>All sensitive communications are encrypted using TLS 1.3 cryptographic protocols. Payment transaction data is processed directly via RBI-authorized payment aggregators and is never stored on NIOX edge nodes.</p>
-<h3>3. Contact Privacy Officer</h3>
-<p>For inquiries regarding privacy, data deletion, or compliance, email: <strong>privacy@nioxplay.com</strong>.</p>`
+<p>We collect only the minimum necessary information required to deliver passenger entertainment, transit ticketing, and digital services:</p>
+<ul>
+  <li><strong>Account &amp; Profile Information:</strong> Registered mobile phone number (used for secure OTP login), full name, viewing profile preferences (Personal, Family, Kids), and optional profile avatars.</li>
+  <li><strong>Transit &amp; Ticketing Details:</strong> Boarding and dropping stops, bus routes, seat numbers, PNR codes, ticket booking history, and digital boarding passes generated via TakeBus.</li>
+  <li><strong>Device &amp; Streaming Diagnostics:</strong> Local in-bus Wi-Fi edge node connection state, device model, operating system version, and anonymized playback session telemetry to ensure zero-buffering streaming.</li>
+  <li><strong>Transactions &amp; Loyalty Credits:</strong> NioxCoin rewards balance, daily streaming streaks, food halt dining vouchers, and transaction receipt identifiers. Payment credentials (card numbers, UPI PINs) are processed directly by RBI-licensed payment aggregators and are never stored on NIOX servers or bus edge hardware.</li>
+</ul>
+<h3>2. How We Use Your Data</h3>
+<p>We use your information strictly for legitimate operational purposes:</p>
+<ul>
+  <li>To authenticate passengers via secure WhatsApp/SMS One-Time Passwords (OTP).</li>
+  <li>To stream high-definition movies, web series, and music directly over local bus Wi-Fi without consuming cellular data.</li>
+  <li>To issue TakeBus transit tickets, digital boarding QR passes, and seat allocations.</li>
+  <li>To provide verified highway dining recommendations and food halt orders.</li>
+  <li>To credit NioxCoin loyalty rewards and enable promotional redemptions.</li>
+  <li>To detect fraud, prevent unauthorized access, and ensure network security.</li>
+</ul>
+<h3>3. Data Sharing &amp; Third-Party Disclosure</h3>
+<p><strong>We do not sell, rent, or trade your personal data to third parties.</strong> Data is shared strictly on a need-to-know basis with:</p>
+<ul>
+  <li><strong>Bus Travel Partners &amp; Crew:</strong> Passenger names and seat numbers are shared solely for journey verification and manifest check-in.</li>
+  <li><strong>Payment Gateways:</strong> RBI-authorized payment processors (e.g., Cashfree, Razorpay) for transaction settlement.</li>
+  <li><strong>Licensed Insurance Providers:</strong> Passenger details required to activate optional travel insurance coverage under IRDAI guidelines.</li>
+  <li><strong>Law Enforcement &amp; Statutory Bodies:</strong> Only when legally mandated under applicable Indian laws and court orders.</li>
+</ul>
+<h3>4. User Data &amp; Permanent Account Deletion (Google Play Compliance)</h3>
+<p>In accordance with <strong>Google Play’s User Data &amp; Account Deletion Policy</strong> and the <strong>DPDP Act (2023)</strong>, every user has the absolute right to delete their account and request complete erasure of all associated personal data directly within the NIOX Play application or via the web.</p>
+<h4>A. Step-by-Step In-App Account Deletion Guide</h4>
+<ol>
+  <li>Open the <strong>NIOX Play</strong> mobile application on your device.</li>
+  <li>Tap the <strong>MySpace</strong> icon on the bottom navigation bar to open your profile.</li>
+  <li>Select the <strong>Settings</strong> tab.</li>
+  <li>Scroll down to the <strong>Danger Zone</strong> section at the bottom of the page.</li>
+  <li>Tap the <strong>Delete Account</strong> button to open the confirmation screen.</li>
+  <li>Review the data loss items and select the mandatory confirmation checkbox: <em>“I understand and confirm that I will permanently loose All Data History, Wishlist, NioxCoin, Booking history, and All Orders.”</em></li>
+  <li>Tap <strong>Confirm &amp; Send OTP</strong>. A 4-digit verification code will be sent to your registered WhatsApp/SMS mobile number.</li>
+  <li>Enter the verification code and tap <strong>Verify OTP &amp; Delete All Data</strong>.</li>
+</ol>
+<h4>B. What Data is Permanently Erased Upon Deletion?</h4>
+<p>When you confirm deletion with OTP verification, the following data is <strong>immediately and irreversibly purged</strong> from all NIOX cloud servers and local edge databases:</p>
+<ul>
+  <li><strong>All Data History:</strong> Watch history, playback progress, authorized device histories, session logs, and Wi-Fi diagnostics.</li>
+  <li><strong>Wishlist &amp; Saved Media:</strong> All saved movies, web series, and masala video clips in your personal library.</li>
+  <li><strong>NioxCoin Wallet &amp; Rewards:</strong> All accumulated NioxCoins, rupee-equivalent credits, and daily claim streak multipliers.</li>
+  <li><strong>Booking History &amp; Tickets:</strong> Past and upcoming TakeBus PNR records, seat allocations, and digital boarding QR passes.</li>
+  <li><strong>All Orders &amp; Transactions:</strong> Highway food halt meal pre-orders, dining discount vouchers, and payment transaction logs.</li>
+  <li><strong>Profile Credentials:</strong> Name, mobile phone number, email address, password hashes, and active authentication tokens.</li>
+</ul>
+<h4>C. Web &amp; Email Account Deletion Request (Without App)</h4>
+<p>If you have uninstalled the application or cannot access your mobile device, you may submit a formal account and data deletion request online:</p>
+<ul>
+  <li><strong>Email Request:</strong> Send an email from your registered email address to <a href="mailto:privacy@nioxplay.com">privacy@nioxplay.com</a> with the subject line <em>“Account &amp; Data Deletion Request”</em> and your registered 10-digit mobile number.</li>
+  <li><strong>Online Portal:</strong> Visit our official policy and request portal at <a href="https://nioxplay.com/privacy-policy" target="_blank">https://nioxplay.com/privacy-policy</a>.</li>
+  <li><strong>Turnaround Time:</strong> Verification and permanent database erasure are executed within <strong>48 to 72 business hours</strong>, followed by a formal confirmation email/SMS.</li>
+</ul>
+<h3>5. Data Security &amp; Cryptographic Safeguards</h3>
+<p>We deploy robust enterprise-grade safeguards to protect your personal information:</p>
+<ul>
+  <li>All data transmitted between your device and our servers is secured using <strong>TLS 1.3 cryptographic encryption</strong>.</li>
+  <li>Access to production databases is strictly restricted through multi-factor authentication (MFA) and least-privilege role policies.</li>
+  <li>Onboard bus hardware nodes do not store sensitive payment information or long-term passenger profiles.</li>
+</ul>
+<h3>6. Contact Us &amp; Grievance Redressal</h3>
+<p>If you have questions, feedback, or complaints regarding this Privacy Policy or wish to exercise your data rights, contact our Data Protection &amp; Grievance Officer:</p>
+<p><strong>Grievance Officer:</strong> Legal &amp; Privacy Operations Desk<br>
+<strong>Company:</strong> NIOXON Technology Pvt. Ltd.<br>
+<strong>Email:</strong> <a href="mailto:privacy@nioxplay.com">privacy@nioxplay.com</a> / <a href="mailto:support@nioxplay.com">support@nioxplay.com</a><br>
+<strong>Registered Office:</strong> NIOXON Technology Campus, Gujarat &amp; Bangalore, India<br>
+<strong>Platform Portal:</strong> <a href="https://nioxplay.com">https://nioxplay.com</a></p>`
   },
   {
     id: 3,
