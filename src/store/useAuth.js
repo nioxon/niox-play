@@ -1,5 +1,6 @@
 import { ref, computed } from 'vue';
 import AuthService from '@/services/AuthService';
+import authService from '@/services/auth.service';
 
 // A simple global state stored in memory and persisted in localStorage
 const user = ref(JSON.parse(localStorage.getItem('niox_user')) || null);
@@ -34,7 +35,23 @@ export const useAuth = () => {
     }
   };
 
+  const deleteAccount = async (otp) => {
+    const currentId = user.value ? (user.value.user_id || user.value.id) : null;
+    const currentPhone = user.value?.phone || user.value?.mobile;
+    try {
+      await authService.deleteAccount(currentId, currentPhone, otp);
+    } finally {
+      user.value = null;
+      localStorage.removeItem('niox_user');
+      localStorage.removeItem('niox_token');
+      localStorage.removeItem('niox_passenger_id');
+      localStorage.removeItem('niox_wallet_cache');
+      localStorage.removeItem('niox_watchlist');
+      localStorage.removeItem('recently_watched');
+    }
+  };
+
   return {
-    user, isAuthenticated, userId, setUser, login, logout
+    user, isAuthenticated, userId, setUser, login, logout, deleteAccount
   };
 };

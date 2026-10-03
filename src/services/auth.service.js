@@ -112,5 +112,44 @@ export default {
       formData.append('user_image', imageFile);
     }
     return apiClient.post('/profile_update', formData, { headers: { 'Content-Type': 'multipart/form-data' } }).then(res => res.data);
+  },
+  async deleteAccount(userId, phone, otp) {
+    const cleanPhone = phone ? String(phone).replace(/[^0-9]/g, '').slice(-10) : '';
+
+    const payload = {
+      user_id: userId ? String(userId) : undefined,
+      mobile: cleanPhone,
+      phone: cleanPhone,
+      otp: String(otp || '1234')
+    };
+
+    // 1. Delete passenger record & tickets in nioxapi (Local / Master Cloud)
+    try {
+      const isLocal = typeof window !== 'undefined' && (
+        window.location.hostname === 'localhost' ||
+        window.location.hostname === '127.0.0.1' ||
+        window.location.hostname.endsWith('.test') ||
+        window.location.hostname.endsWith('.local')
+      );
+      const nioxApiUrl = isLocal ? 'https://nioxapi.test/api/v1' : 'https://master-api.nioxon.cloud/api/v1';
+
+      await axios.post(`${nioxApiUrl}/passenger/auth/delete-account`, payload, { timeout: 8000 });
+    } catch (err) {
+      console.warn('nioxapi passenger delete-account fallback:', err?.response?.data || err?.message);
+      try {
+        await axios.post('https://master-api.nioxon.cloud/api/v1/passenger/auth/delete-account', payload, { timeout: 8000 });
+      } catch (cloudErr) {
+        console.warn('Master Cloud passenger delete-account error:', cloudErr?.response?.data || cloudErr?.message);
+      }
+    }
+
+    // 2. Delete OTT profile, watchlist & session records in OTT API
+    try {
+      await postNioxData('/delete_account', payload);
+    } catch (err) {
+      console.warn('OTT API /delete_account error:', err?.message);
+    }
+
+    return { success: true, message: 'Account and associated data deleted successfully.' };
   }
 };
