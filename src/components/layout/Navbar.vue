@@ -8,8 +8,9 @@ import {
   Home, Film, Tv, Flame, Bus, User, Search, 
   Wifi, Cloud, Ticket, Utensils, Sparkles, LogOut, LogIn, Lock,
   Menu, X, ExternalLink, Bookmark, Compass, Radio,
-  Layers, ChevronRight, ShieldCheck, HelpCircle, Laptop, Coins, QrCode
+  Layers, ChevronRight, ShieldCheck, HelpCircle, Laptop, Coins, QrCode, FileText
 } from 'lucide-vue-next'
+import CmsService from '@/services/cms.service'
 
 const isScrolled = ref(false)
 const isSidebarOpen = ref(false)
@@ -18,6 +19,7 @@ const router = useRouter()
 const { isAuthenticated, logout, user } = useAuth()
 const { nioxCoinBalance, fetchWallet } = useWallet()
 const isProbing = ref(false)
+const cmsPages = ref([])
 
 const walletAmount = computed(() => {
   const direct = user.value?.wallet_balance ?? user.value?.niox_coins ?? user.value?.coins
@@ -134,10 +136,15 @@ const openTakeBus = () => {
   openEcosystemApp('takebus', 'https://takebus.in')
 }
 
-onMounted(() => {
+onMounted(async () => {
   window.addEventListener('scroll', handleScroll)
   if (isAuthenticated.value) {
     fetchWallet()
+  }
+  try {
+    cmsPages.value = await CmsService.getPages('nioxplayapp')
+  } catch (err) {
+    console.error('Navbar CMS fetch error:', err)
   }
 })
 
@@ -523,6 +530,32 @@ onUnmounted(() => {
             <span class="text-xs font-bold text-white group-hover:text-pink-300">Creator Studio</span>
             <span class="text-[10px] text-gray-400 leading-tight">Upload & Earn</span>
           </button>
+        </div>
+      </div>
+
+      <!-- ========================================================================= -->
+      <!-- 📄 DYNAMIC CMS POLICIES & LEGAL DOCUMENTS -->
+      <!-- ========================================================================= -->
+      <div v-if="cmsPages.length > 0" class="p-3 rounded-2xl bg-slate-950/80 border border-white/5 space-y-2">
+        <div class="flex items-center justify-between px-0.5">
+          <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1.5">
+            <FileText class="w-3.5 h-3.5 text-blue-400" />
+            <span>Legal Policies &amp; Info</span>
+          </span>
+          <span class="text-[9px] font-bold text-slate-500">{{ cmsPages.length }} Docs</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-1.5 pt-1">
+          <router-link
+            v-for="pageItem in cmsPages"
+            :key="pageItem.slug"
+            :to="`/page/${pageItem.slug}`"
+            @click="closeSidebar"
+            class="p-2 rounded-xl bg-white/[0.04] hover:bg-blue-600/15 border border-white/5 hover:border-blue-500/30 text-[11px] font-medium text-slate-300 hover:text-white transition truncate block"
+            :title="pageItem.title"
+          >
+            {{ pageItem.title }}
+          </router-link>
         </div>
       </div>
 

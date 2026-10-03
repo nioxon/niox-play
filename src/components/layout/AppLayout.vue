@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import Navbar from '@/components/layout/Navbar.vue'
+import Footer from '@/components/layout/Footer.vue'
 import Toast from '@/components/ui/Toast.vue'
 
 const route = useRoute()
@@ -27,5 +28,6 @@ const hideNavbar = computed(() => {
     <main class="relative z-10">
       <slot />
     </main>
+    <Footer v-if="!hideNavbar" />
   </div>
 </template>

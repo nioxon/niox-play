@@ -8,12 +8,13 @@ import { connectionState, checkEdgeConnectivity } from '@/store/api'
 import AuthService from '@/services/auth.service'
 import WatchlistService from '@/services/watchlist.service'
 import { TravelService } from '@/services/travel.service'
+import CmsService from '@/services/cms.service'
 import { 
   User, Camera, Edit3, Trash2, Play, Coins, Flame, Ticket, 
   Wifi, Cloud, CheckCircle2, Copy, Check, ExternalLink, QrCode, 
   Lock, LogOut, Settings, Film, Tv, Sparkles, AlertCircle, 
   Save, X, RefreshCw, ChevronRight, ShieldCheck, Heart, 
-  Clock, Award, Sliders, MapPin, Bus, Utensils, ArrowRight
+  Clock, Award, Sliders, MapPin, Bus, Utensils, ArrowRight, FileText
 } from 'lucide-vue-next'
 
 const { userId, user, setUser, logout, isAuthenticated } = useAuth()
@@ -28,6 +29,7 @@ const isEditing = ref(false)
 const showQrModal = ref(false)
 const activeTab = ref('watchlist') // 'watchlist' | 'wallet' | 'travel' | 'settings'
 const watchlistFilter = ref('all') // 'all' | 'movie' | 'show' | 'masala'
+const cmsPages = ref([])
 const copiedId = ref(false)
 const isClaimingBonus = ref(false)
 
@@ -104,11 +106,13 @@ const fetchAllUserData = async () => {
 
   try {
     // 1. Fetch Profile Data & Watchlist in Parallel
-    const [profileRes, watchlistRes, ticketsRes] = await Promise.all([
+    const [profileRes, watchlistRes, ticketsRes, cmsRes] = await Promise.all([
       currentId ? AuthService.getProfile(currentId).catch(() => null) : Promise.resolve(null),
       currentId ? WatchlistService.getWatchlist(currentId).catch(() => null) : Promise.resolve(null),
-      TravelService.getMyTickets().catch(() => [])
+      TravelService.getMyTickets().catch(() => []),
+      CmsService.getPages('nioxplayapp').catch(() => [])
     ])
+    cmsPages.value = cmsRes || []
 
     // Parse Profile
     const profileData = profileRes?.Niox_Play_App?.[0] || profileRes?.Niox_Play_App || profileRes?.data || user.value || {}
@@ -1081,6 +1085,53 @@ onMounted(() => {
                 class="w-4 h-4 accent-blue-600 rounded cursor-pointer" 
               />
             </div>
+          </div>
+        </div>
+
+        <!-- Dynamic CMS & Legal Policies Engine -->
+        <div class="p-5 sm:p-6 rounded-3xl bg-[#12141f] border border-white/10 space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-black text-white flex items-center gap-2">
+                <FileText class="w-4 h-4 text-blue-400" />
+                <span>Legal Policies &amp; Platform Guidelines</span>
+              </h3>
+              <p class="text-xs text-slate-400 mt-0.5">
+                Official terms, insurance, and transit regulations synced dynamically with NIOX Cloud.
+              </p>
+            </div>
+            <a
+              href="https://admin-app.test/cms-pages"
+              target="_blank"
+              class="text-[10px] font-bold text-slate-500 hover:text-blue-400 flex items-center gap-1 transition"
+            >
+              <span>Admin CMS</span>
+              <ExternalLink class="w-2.5 h-2.5" />
+            </a>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 pt-1">
+            <router-link
+              v-for="p in cmsPages"
+              :key="p.slug"
+              :to="`/page/${p.slug}`"
+              class="p-3.5 rounded-2xl bg-white/[0.03] hover:bg-white/[0.08] border border-white/5 hover:border-blue-500/30 transition group flex flex-col justify-between"
+            >
+              <div>
+                <div class="flex items-center justify-between gap-1 mb-1.5">
+                  <span class="text-[9px] font-bold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                    {{ p.is_predefined ? 'Core Policy' : 'Custom Page' }}
+                  </span>
+                  <ChevronRight class="w-3.5 h-3.5 text-slate-600 group-hover:text-blue-400 group-hover:translate-x-0.5 transition-transform" />
+                </div>
+                <h4 class="text-xs font-bold text-white group-hover:text-blue-300 leading-snug">
+                  {{ p.title }}
+                </h4>
+                <p class="text-[10px] text-slate-400 line-clamp-2 mt-1">
+                  {{ p.excerpt || p.subtitle || 'Read official documentation and guidelines.' }}
+                </p>
+              </div>
+            </router-link>
           </div>
         </div>
 

@@ -18,6 +18,7 @@ import Wallet from '@/pages/Wallet.vue'
 import BusBooking from '@/pages/travel/BusBooking.vue'
 import MyTickets from '@/pages/travel/MyTickets.vue'
 import FoodHalts from '@/pages/travel/FoodHalts.vue'
+import CmsPageDetail from '@/pages/cms/CmsPageDetail.vue'
 
 const routes = [
   { path: '/', component: Home },
@@ -44,7 +45,17 @@ const routes = [
   { path: '/travel/bus', component: BusBooking },
   { path: '/travel/tickets', component: MyTickets },
   { path: '/travel/halts', component: FoodHalts },
-  { path: '/travel/food', component: FoodHalts }
+  { path: '/travel/food', component: FoodHalts },
+
+  // 📄 Dynamic CMS & Legal Policies Engine (Connected to Database & Admin API)
+  { path: '/page/:slug', component: CmsPageDetail },
+  { path: '/pages/:slug', component: CmsPageDetail },
+  { path: '/about-us', component: CmsPageDetail },
+  { path: '/privacy-policy', component: CmsPageDetail },
+  { path: '/terms-of-service', component: CmsPageDetail },
+  { path: '/refund-cancellation-policy', component: CmsPageDetail },
+  { path: '/travel-insurance-policy', component: CmsPageDetail },
+  { path: '/instant-loan-terms-faq', component: CmsPageDetail }
 ]
 
 const router = createRouter({
