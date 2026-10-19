@@ -172,7 +172,7 @@ const handleScroll = () => {
     </div>
 
     <!-- Row Content -->
-    <div v-else ref="rowRef" @scroll="handleScroll" class="flex space-x-3 md:space-x-4 overflow-x-auto scrollbar-hide scroll-smooth pb-12 pt-6 -mx-4 px-4 md:mx-0 md:px-0 snap-x snap-mandatory">
+    <div v-else ref="rowRef" @scroll="handleScroll" class="flex space-x-3 md:space-x-4 overflow-x-auto scrollbar-hide scroll-smooth pt-6 -mx-4 px-4 md:mx-0 md:px-0 snap-x snap-mandatory">
       <div 
         v-for="(item, index) in displayItems" 
         :key="item._uid" 
@@ -262,7 +262,7 @@ const handleScroll = () => {
               <div class="flex items-center space-x-1.5 md:space-x-2 mt-1 md:mt-1.5 text-[8px] md:text-[10px] font-bold text-gray-300 uppercase tracking-wider">
                 <span :class="item.isSponsored ? 'text-amber-400 font-extrabold' : 'text-green-400'">{{ item.match || 'New' }}</span>
                 <span class="w-1 h-1 rounded-full bg-gray-500"></span>
-                <span>{{ item.year || '2024' }}</span>
+                <span>{{ item.year || '2026' }}</span>
               </div>
             </div>
           </div>
