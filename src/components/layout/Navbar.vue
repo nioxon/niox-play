@@ -11,6 +11,7 @@ import {
   Layers, ChevronRight, ShieldCheck, HelpCircle, Laptop, Coins, QrCode, FileText
 } from 'lucide-vue-next'
 import CmsService from '@/services/cms.service'
+import { openEcosystemApp as launchEcosystemApp, getEcosystemBaseUrl } from '@/utils/ecosystem'
 
 const isScrolled = ref(false)
 const isSidebarOpen = ref(false)
@@ -70,71 +71,29 @@ const handleAuthAction = () => {
   }
 }
 
-const openEcosystemApp = async (targetApp, baseUrl) => {
+const openEcosystemApp = async (targetApp, path = '') => {
   closeSidebar()
-  const phone = user.value?.phone || user.value?.mobile
-  if (!isAuthenticated.value || !phone) {
-    window.open(baseUrl, '_blank', 'noopener,noreferrer')
-    return
-  }
-
-  // Pre-open window synchronously to prevent popup blocker
-  const newTab = window.open('', '_blank')
-  if (newTab) {
-    try {
-      newTab.document.write(`
-        <!DOCTYPE html>
-        <html style="background:#090a0f;color:#fff;font-family:system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;">
-          <div style="text-align:center;">
-            <div style="width:36px;height:36px;border:3px solid rgba(255,255,255,0.15);border-top-color:#3b82f6;border-radius:50%;animation:spin 0.8s linear infinite;margin:0 auto 14px;"></div>
-            <p style="font-size:13px;font-weight:600;letter-spacing:0.5px;color:#94a3b8;">Single Sign-On Authentication...</p>
-          </div>
-          <style>@keyframes spin{to{transform:rotate(360deg)}}</style>
-        </html>
-      `)
-    } catch {}
-  }
-
-  try {
-    const res = await axios.post('https://master-api.nioxon.cloud/api/v1/auth/sso/token', {
-      mobile: phone,
-      target_app: targetApp,
-      name: user.value?.name,
-      email: user.value?.email
-    }, { timeout: 5000 })
-
-    if (res.data?.success && res.data?.token) {
-      const sep = baseUrl.includes('?') ? '&' : '?'
-      const targetUrl = `${baseUrl}${sep}sso_token=${encodeURIComponent(res.data.token)}`
-      if (newTab) {
-        newTab.location.href = targetUrl
-      } else {
-        window.open(targetUrl, '_blank', 'noopener,noreferrer')
-      }
-      return
-    }
-  } catch (err) {
-    console.warn('SSO token acquisition failed, fallback to direct URL:', err)
-  }
-
-  if (newTab) {
-    newTab.location.href = baseUrl
-  } else {
-    window.open(baseUrl, '_blank', 'noopener,noreferrer')
-  }
+  await launchEcosystemApp(targetApp, {
+    path,
+    user: isAuthenticated.value ? user.value : null
+  })
 }
 
 const openExternalApp = (url) => {
-  if (url.includes('takebus.in')) return openEcosystemApp('takebus', 'https://takebus.in')
-  if (url.includes('ads.')) return openEcosystemApp('ads', 'https://ads.nioxplay.com')
-  if (url.includes('creators.')) return openEcosystemApp('creator', 'https://creators.nioxplay.com')
+  if (url.includes('takebus.in') || url.includes('niox-ticket')) return openEcosystemApp('takebus')
+  if (url.includes('ads.') || url.includes('ads-app')) return openEcosystemApp('ads')
+  if (url.includes('creators.') || url.includes('creators-app')) return openEcosystemApp('creator')
+  if (url.includes('restaurant')) return openEcosystemApp('restaurant')
+  if (url.includes('partner') || url.includes('bus-operator')) return openEcosystemApp('partner')
   closeSidebar()
   window.open(url, '_blank', 'noopener,noreferrer')
 }
 
-const openTakeBus = () => {
-  openEcosystemApp('takebus', 'https://takebus.in')
+const openTakeBus = (path = '') => {
+  openEcosystemApp('takebus', path)
 }
+
+const takebusLabelUrl = computed(() => getEcosystemBaseUrl('takebus'))
 
 onMounted(async () => {
   window.addEventListener('scroll', handleScroll)
@@ -470,7 +429,7 @@ onUnmounted(() => {
                 Book AC Bus Tickets across 50,000+ routes in India
               </p>
               <div class="mt-2 flex items-center justify-between">
-                <span class="text-[9px] font-bold text-emerald-300">https://takebus.in</span>
+                <span class="text-[9px] font-bold text-emerald-300">{{ takebusLabelUrl }}</span>
                 <span class="text-[9px] font-bold text-white bg-emerald-600 px-2 py-0.5 rounded-full">
                   Open ↗
                 </span>
@@ -482,35 +441,33 @@ onUnmounted(() => {
         <!-- Grid of Other Apps -->
         <div class="grid grid-cols-2 gap-2">
           <!-- 1. TakeBus Live Tickets -->
-          <router-link 
-            to="/travel/tickets" 
-            @click="closeSidebar"
-            class="p-2.5 rounded-xl bg-white/[0.04] hover:bg-teal-600/15 border border-white/10 hover:border-teal-500/30 flex flex-col items-start gap-1 transition-all group"
+          <button 
+            @click="openTakeBus('/my-bookings')"
+            class="p-2.5 rounded-xl bg-white/[0.04] hover:bg-teal-600/15 border border-white/10 hover:border-teal-500/30 flex flex-col items-start gap-1 transition-all group text-left cursor-pointer"
           >
             <div class="p-1.5 rounded-lg bg-teal-500/20 text-teal-400 group-hover:scale-110 transition-transform">
               <Ticket class="w-4 h-4" />
             </div>
             <span class="text-xs font-bold text-white group-hover:text-teal-300">My Tickets</span>
             <span class="text-[10px] text-gray-400 leading-tight">Live PNR & Bus Pass</span>
-          </router-link>
+          </button>
 
           <!-- 2. Highway Food Halts -->
-          <router-link 
-            to="/travel/halts" 
-            @click="closeSidebar"
-            class="p-2.5 rounded-xl bg-white/[0.04] hover:bg-amber-600/15 border border-white/10 hover:border-amber-500/30 flex flex-col items-start gap-1 transition-all group"
+          <button 
+            @click="openTakeBus('/food-halts')"
+            class="p-2.5 rounded-xl bg-white/[0.04] hover:bg-amber-600/15 border border-white/10 hover:border-amber-500/30 flex flex-col items-start gap-1 transition-all group text-left cursor-pointer"
           >
             <div class="p-1.5 rounded-lg bg-amber-500/20 text-amber-400 group-hover:scale-110 transition-transform">
               <Utensils class="w-4 h-4" />
             </div>
             <span class="text-xs font-bold text-white group-hover:text-amber-300">Food & Halts</span>
             <span class="text-[10px] text-gray-400 leading-tight">Highway Dining</span>
-          </router-link>
+          </button>
 
           <!-- 3. Niox Ads Portal -->
           <button 
-            @click="openExternalApp('https://ads.nioxplay.com')"
-            class="p-2.5 rounded-xl bg-white/[0.04] hover:bg-purple-600/15 border border-white/10 hover:border-purple-500/30 flex flex-col items-start gap-1 transition-all text-left group"
+            @click="openEcosystemApp('ads')"
+            class="p-2.5 rounded-xl bg-white/[0.04] hover:bg-purple-600/15 border border-white/10 hover:border-purple-500/30 flex flex-col items-start gap-1 transition-all text-left group cursor-pointer"
           >
             <div class="p-1.5 rounded-lg bg-purple-500/20 text-purple-400 group-hover:scale-110 transition-transform">
               <Radio class="w-4 h-4" />
@@ -521,8 +478,8 @@ onUnmounted(() => {
 
           <!-- 4. Creator Studio -->
           <button 
-            @click="openExternalApp('https://creators.nioxplay.com')"
-            class="p-2.5 rounded-xl bg-white/[0.04] hover:bg-pink-600/15 border border-white/10 hover:border-pink-500/30 flex flex-col items-start gap-1 transition-all text-left group"
+            @click="openEcosystemApp('creator')"
+            class="p-2.5 rounded-xl bg-white/[0.04] hover:bg-pink-600/15 border border-white/10 hover:border-pink-500/30 flex flex-col items-start gap-1 transition-all text-left group cursor-pointer"
           >
             <div class="p-1.5 rounded-lg bg-pink-500/20 text-pink-400 group-hover:scale-110 transition-transform">
               <Sparkles class="w-4 h-4" />
@@ -648,8 +605,8 @@ onUnmounted(() => {
 
       <!-- 6. 🚌 TakeBus Ticket Booking -->
       <button 
-        @click="openTakeBus"
-        class="flex items-center w-full p-3 rounded-xl transition-all duration-300 relative group/link text-emerald-400 hover:text-emerald-200 bg-emerald-950/30 hover:bg-emerald-600/20 border border-emerald-500/25 text-left"
+        @click="openTakeBus()"
+        class="flex items-center w-full p-3 rounded-xl transition-all duration-300 relative group/link text-emerald-400 hover:text-emerald-200 bg-emerald-950/30 hover:bg-emerald-600/20 border border-emerald-500/25 text-left cursor-pointer"
       >
         <div class="w-8 h-8 rounded-lg bg-white p-1 flex justify-center items-center flex-shrink-0 shadow-[0_0_10px_rgba(16,185,129,0.3)] group-hover/link:scale-105 transition-transform">
           <img src="@/assets/logo/takebus-logo.png" alt="TakeBus" class="w-full h-full object-contain" />
@@ -660,16 +617,19 @@ onUnmounted(() => {
         </div>
       </button>
 
-      <!-- 7. Food Halts -->
-      <router-link to="/travel/halts" class="flex items-center w-full p-3 rounded-xl transition-all duration-300 relative group/link" :class="route.path.startsWith('/travel/halts') ? 'text-amber-400 bg-amber-600/20 border border-amber-500/30' : 'text-amber-400/80 hover:text-amber-300 hover:bg-white/5'">
+      <!-- 7. Food Halts (via TakeBus) -->
+      <button 
+        @click="openTakeBus('/food-halts')"
+        class="flex items-center w-full p-3 rounded-xl transition-all duration-300 relative group/link text-amber-400/80 hover:text-amber-300 hover:bg-white/5 text-left cursor-pointer"
+      >
         <div class="w-8 flex justify-center items-center flex-shrink-0"><Utensils class="w-5 h-5 text-amber-400" /></div>
         <span class="font-bold text-[14px] opacity-0 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap ml-3 text-amber-300">Food Halts</span>
-      </router-link>
+      </button>
 
       <!-- 8. NIOX Ads -->
       <button 
-        @click="openExternalApp('https://ads.nioxplay.com')"
-        class="flex items-center w-full p-3 rounded-xl transition-all duration-300 relative group/link text-purple-400 hover:text-purple-200 bg-purple-950/20 hover:bg-purple-600/20 border border-purple-500/25 text-left"
+        @click="openEcosystemApp('ads')"
+        class="flex items-center w-full p-3 rounded-xl transition-all duration-300 relative group/link text-purple-400 hover:text-purple-200 bg-purple-950/20 hover:bg-purple-600/20 border border-purple-500/25 text-left cursor-pointer"
       >
         <div class="w-8 flex justify-center items-center flex-shrink-0"><Radio class="w-5 h-5 text-purple-400" /></div>
         <div class="opacity-0 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap ml-3 flex items-center justify-between flex-1">

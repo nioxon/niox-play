@@ -1,14 +1,13 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AuthService from '@/services/auth.service'
-import { MessageSquare, Smartphone, CheckCircle2, AlertCircle } from 'lucide-vue-next'
+import { CheckCircle2, AlertCircle } from 'lucide-vue-next'
 
 const router = useRouter()
 
 const phone = ref('')
 const otp = ref('')
-const otpChannel = ref('whatsapp') // 'whatsapp' | 'sms'
 const loading = ref(false)
 const step = ref(1)
 const errorMessage = ref('')
@@ -26,15 +25,13 @@ const requestOtp = async () => {
   successMessage.value = ''
 
   try {
-    const res = await AuthService.sendOtp(cleanPhone, 'signup', otpChannel.value)
-    const channelName = otpChannel.value === 'sms' ? 'Text Message' : 'WhatsApp'
-    const msg = res?.Niox_Play_App?.[0]?.msg || res?.msg || `OTP code dispatched via ${channelName}.`
+    const res = await AuthService.sendOtp(cleanPhone, 'signup')
+    const msg = res?.Niox_Play_App?.[0]?.msg || res?.msg || 'OTP code dispatched via SMS.'
     successMessage.value = msg
     step.value = 2
   } catch (error) {
     console.error('Failed to dispatch OTP:', error)
-    const channelName = otpChannel.value === 'sms' ? 'Text Message' : 'WhatsApp'
-    errorMessage.value = error?.response?.data?.msg || `Could not dispatch ${channelName} OTP. Please try again.`
+    errorMessage.value = error?.response?.data?.msg || error?.response?.data?.message || 'Could not dispatch SMS OTP. Please try again.'
   } finally {
     loading.value = false
   }
@@ -86,7 +83,7 @@ const handleSignup = async () => {
           {{ step === 1 ? 'Create Account' : 'Verification Code' }}
         </h2>
         <p class="text-xs text-slate-400 mt-1">
-          {{ step === 1 ? 'Enter your 10-digit mobile number to access all NioxPlay' : (otpChannel === 'sms' ? 'Enter the code sent to your SMS inbox' : 'Enter the code sent directly to your WhatsApp') }}
+          {{ step === 1 ? 'Enter your 10-digit mobile number to access all NioxPlay' : 'Enter the SMS verification code sent to your mobile' }}
         </p>
       </div>
 
@@ -126,77 +123,13 @@ const handleSignup = async () => {
             </div>
           </div>
 
-          <!-- OTP Delivery Method: Radio Choice -->
-          <div class="space-y-2">
-            <label class="block text-[11px] font-black uppercase tracking-wider text-slate-300">
-              Select OTP Delivery Method
-            </label>
-            <div class="grid grid-cols-2 gap-2.5">
-              
-              <!-- Option 1: WhatsApp Radio Choice -->
-              <label 
-                @click="otpChannel = 'whatsapp'"
-                class="relative flex items-center gap-2.5 p-3 rounded-2xl border cursor-pointer transition-all select-none"
-                :class="otpChannel === 'whatsapp' 
-                  ? 'bg-emerald-500/10 border-emerald-500/60 shadow-[0_0_15px_rgba(16,185,129,0.15)]' 
-                  : 'bg-white/[0.03] border-white/10 hover:border-white/20'"
-              >
-                <input 
-                  type="radio" 
-                  name="otpChannel" 
-                  value="whatsapp" 
-                  :checked="otpChannel === 'whatsapp'"
-                  class="sr-only"
-                />
-                <div 
-                  class="w-4 h-4 rounded-full border flex items-center justify-center shrink-0"
-                  :class="otpChannel === 'whatsapp' ? 'border-emerald-400 bg-emerald-500/20' : 'border-slate-500 bg-transparent'"
-                >
-                  <div v-if="otpChannel === 'whatsapp'" class="w-2 h-2 rounded-full bg-emerald-400"></div>
-                </div>
-                <div class="min-w-0">
-                  <div class="text-xs font-bold text-white truncate">WhatsApp</div>
-                  <div class="text-[10px] text-emerald-300/80 font-medium">Instant OTP</div>
-                </div>
-              </label>
-
-              <!-- Option 2: Text Message (SMS) Radio Choice -->
-              <label 
-                @click="otpChannel = 'sms'"
-                class="relative flex items-center gap-2.5 p-3 rounded-2xl border cursor-pointer transition-all select-none"
-                :class="otpChannel === 'sms' 
-                  ? 'bg-blue-500/10 border-blue-500/60 shadow-[0_0_15px_rgba(59,130,246,0.15)]' 
-                  : 'bg-white/[0.03] border-white/10 hover:border-white/20'"
-              >
-                <input 
-                  type="radio" 
-                  name="otpChannel" 
-                  value="sms" 
-                  :checked="otpChannel === 'sms'"
-                  class="sr-only"
-                />
-                <div 
-                  class="w-4 h-4 rounded-full border flex items-center justify-center shrink-0"
-                  :class="otpChannel === 'sms' ? 'border-blue-400 bg-blue-500/20' : 'border-slate-500 bg-transparent'"
-                >
-                  <div v-if="otpChannel === 'sms'" class="w-2 h-2 rounded-full bg-blue-400"></div>
-                </div>
-                <div class="min-w-0">
-                  <div class="text-xs font-bold text-white truncate">Text SMS</div>
-                  <div class="text-[10px] text-blue-300/80 font-medium">Standard SMS</div>
-                </div>
-              </label>
-
-            </div>
-          </div>
-
           <button 
             type="submit" 
             :disabled="loading || phone.length < 10" 
             class="w-full bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-black py-4 rounded-2xl transition-all shadow-lg shadow-blue-600/30 disabled:opacity-40 cursor-pointer active:scale-[0.98]"
           >
-            <span v-if="loading">Sending OTP...</span>
-            <span v-else>{{ otpChannel === 'sms' ? 'Get OTP on Text SMS →' : 'Get OTP on WhatsApp →' }}</span>
+            <span v-if="loading">Sending SMS OTP...</span>
+            <span v-else>Get OTP via SMS →</span>
           </button>
         </div>
         
@@ -206,7 +139,7 @@ const handleSignup = async () => {
             <div>
               <div class="font-mono font-bold text-white">+91 {{ phone }}</div>
               <div class="text-[10px] text-slate-400">
-                OTP sent via {{ otpChannel === 'sms' ? 'Text Message (SMS)' : 'WhatsApp' }}
+                OTP sent via Text Message (SMS)
               </div>
             </div>
             <button type="button" @click="step = 1" class="text-blue-400 hover:underline font-bold cursor-pointer">
@@ -237,7 +170,7 @@ const handleSignup = async () => {
               :disabled="loading"
               class="font-bold text-blue-400 hover:text-blue-300 cursor-pointer"
             >
-              {{ otpChannel === 'sms' ? 'Resend Text SMS' : 'Resend on WhatsApp' }}
+              Resend SMS OTP
             </button>
           </div>
 

@@ -145,9 +145,11 @@ const close = () => {
 const handleActivate = async () => {
   loading.value = true;
   try {
+    const { getMasterApiBase } = await import('@/utils/ecosystem');
+    const masterBase = getMasterApiBase();
     const targetEndpoint = props.serviceType === 'creator'
-      ? 'https://master-api.nioxon.cloud/api/v1/creator/register'
-      : 'https://master-api.nioxon.cloud/api/v1/advertiser/register';
+      ? `${masterBase}/creator/register`
+      : `${masterBase}/advertiser/register`;
 
     let ssoToken = null;
     try {
@@ -166,7 +168,7 @@ const handleActivate = async () => {
 
     if (!ssoToken) {
       try {
-        const ssoRes = await axios.post('https://master-api.nioxon.cloud/api/v1/auth/sso/token', {
+        const ssoRes = await axios.post(`${masterBase}/auth/sso/token`, {
           mobile: user.value?.phone || user.value?.mobile,
           target_app: props.serviceType,
           name: entityName.value,
@@ -186,15 +188,14 @@ const handleActivate = async () => {
     close();
 
     // Redirect to respective console with SSO
-    const baseUrl = props.serviceType === 'creator'
-      ? 'https://creators.nioxplay.com'
-      : 'https://ads.nioxplay.com';
+    const { buildEcosystemUrl } = await import('@/utils/ecosystem');
+    const baseUrl = buildEcosystemUrl(props.serviceType === 'creator' ? 'creator' : 'ads');
 
     const ssoUrl = ssoToken
       ? `${baseUrl}/?sso_token=${encodeURIComponent(ssoToken)}`
       : baseUrl;
     
-    window.open(ssoUrl, '_blank');
+    window.open(ssoUrl, '_blank', 'noopener,noreferrer');
   } catch (err) {
     console.error('Activation failed:', err);
   } finally {

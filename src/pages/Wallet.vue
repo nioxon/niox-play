@@ -77,33 +77,7 @@ const handleClaimDaily = async () => {
 }
 
 const openTakeBusSso = async () => {
-  const phone = user.value?.phone || user.value?.mobile || ''
-  if (!phone) {
-    window.open('https://takebus.in', '_blank', 'noopener,noreferrer')
-    return
-  }
-
-  const newTab = window.open('', '_blank')
-  try {
-    const res = await axios.post('https://master-api.nioxon.cloud/api/v1/auth/sso/token', {
-      mobile: phone,
-      target_app: 'takebus',
-      name: user.value?.name,
-      email: user.value?.email
-    }, { timeout: 5000 })
-
-    if (res.data?.success && res.data?.token) {
-      const ssoUrl = `https://takebus.in/?sso_token=${encodeURIComponent(res.data.token)}&phone=${encodeURIComponent(phone)}`
-      if (newTab) newTab.location.href = ssoUrl
-      else window.open(ssoUrl, '_blank', 'noopener,noreferrer')
-      return
-    }
-  } catch (err) {
-    console.warn('SSO token acquisition failed:', err)
-  }
-
-  if (newTab) newTab.location.href = 'https://takebus.in'
-  else window.open('https://takebus.in', '_blank', 'noopener,noreferrer')
+  await openEcosystemApp('takebus', { user: user.value })
 }
 
 const openActivation = (type) => {

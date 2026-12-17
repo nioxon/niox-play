@@ -9,6 +9,7 @@ import AuthService from '@/services/auth.service'
 import WatchlistService from '@/services/watchlist.service'
 import { TravelService } from '@/services/travel.service'
 import CmsService from '@/services/cms.service'
+import { openEcosystemApp } from '@/utils/ecosystem'
 import { 
   User, Camera, Edit3, Trash2, Play, Coins, Flame, Ticket, 
   Wifi, Cloud, CheckCircle2, Copy, Check, ExternalLink, QrCode, 
@@ -19,6 +20,7 @@ import {
 } from 'lucide-vue-next'
 
 const { userId, user, setUser, logout, deleteAccount, isAuthenticated } = useAuth()
+const launchEcosystem = (targetApp, path = '') => openEcosystemApp(targetApp, { path, user: user.value })
 const wallet = useWallet()
 const { showToast } = useToast()
 const router = useRouter()
@@ -1025,7 +1027,7 @@ onMounted(() => {
           </div>
 
           <button 
-            @click="router.push('/travel/bus')"
+            @click="launchEcosystem('takebus')"
             class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg transition active:scale-95 flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
           >
             <Ticket class="w-3.5 h-3.5" />
@@ -1230,29 +1232,29 @@ onMounted(() => {
         <div class="p-5 sm:p-6 rounded-3xl bg-[#12141f] border border-white/10 space-y-3">
           <h3 class="text-sm font-black text-white">Connected Ecosystem Services</h3>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-            <a href="https://takebus.in" target="_blank" class="p-3 rounded-2xl bg-white/5 hover:bg-emerald-600/15 border border-white/5 hover:border-emerald-500/30 transition flex items-center justify-between group">
+            <button type="button" @click="launchEcosystem('takebus')" class="p-3 rounded-2xl bg-white/5 hover:bg-emerald-600/15 border border-white/5 hover:border-emerald-500/30 transition flex items-center justify-between group text-left cursor-pointer">
               <div>
                 <p class="text-xs font-bold text-white group-hover:text-emerald-300">TakeBus.in</p>
                 <p class="text-[10px] text-slate-400">Bus Ticket Booking</p>
               </div>
               <ExternalLink class="w-3.5 h-3.5 text-slate-500 group-hover:text-emerald-400" />
-            </a>
+            </button>
 
-            <a href="https://creators.nioxplay.com" target="_blank" class="p-3 rounded-2xl bg-white/5 hover:bg-rose-600/15 border border-white/5 hover:border-rose-500/30 transition flex items-center justify-between group">
+            <button type="button" @click="launchEcosystem('creator')" class="p-3 rounded-2xl bg-white/5 hover:bg-rose-600/15 border border-white/5 hover:border-rose-500/30 transition flex items-center justify-between group text-left cursor-pointer">
               <div>
                 <p class="text-xs font-bold text-white group-hover:text-rose-300">Creator Studio</p>
                 <p class="text-[10px] text-slate-400">Upload & 100% Monetize</p>
               </div>
               <ExternalLink class="w-3.5 h-3.5 text-slate-500 group-hover:text-rose-400" />
-            </a>
+            </button>
 
-            <a href="https://ads.nioxplay.com" target="_blank" class="p-3 rounded-2xl bg-white/5 hover:bg-purple-600/15 border border-white/5 hover:border-purple-500/30 transition flex items-center justify-between group">
+            <button type="button" @click="launchEcosystem('ads')" class="p-3 rounded-2xl bg-white/5 hover:bg-purple-600/15 border border-white/5 hover:border-purple-500/30 transition flex items-center justify-between group text-left cursor-pointer">
               <div>
                 <p class="text-xs font-bold text-white group-hover:text-purple-300">NIOX Ads Portal</p>
                 <p class="text-[10px] text-slate-400">High-CPM Corridor Ads</p>
               </div>
               <ExternalLink class="w-3.5 h-3.5 text-slate-500 group-hover:text-purple-400" />
-            </a>
+            </button>
           </div>
         </div>
 

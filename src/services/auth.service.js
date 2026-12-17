@@ -1,60 +1,43 @@
 import axios from 'axios';
 import apiClient, { postNioxData } from '../store/api';
+import { getMasterApiBase } from '../utils/ecosystem';
 
 export default {
-  async sendOtp(phone, action = 'login', channel = 'whatsapp') {
+  async sendOtp(phone, action = 'login') {
     const cleanPhone = String(phone).replace(/[^0-9]/g, '').slice(-10);
-    const channelName = channel === 'sms' ? 'SMS' : 'WhatsApp';
-    
-    // 1. Direct dispatch via Master API WhatsApp/SMS service
+    const masterBase = getMasterApiBase();
+
+    // 1. Direct dispatch via Master API SMS Gateway
     try {
-      const res = await axios.post('https://master-api.nioxon.cloud/api/v1/auth/whatsapp/send-otp', {
+      const res = await axios.post(`${masterBase}/passenger/auth/send-otp`, {
         mobile: cleanPhone,
         action,
-        channel,
+        channel: 'sms',
         app_name: 'NioxPlay'
       });
       return {
         Niox_Play_App: [{
-          msg: `OTP code dispatched to your ${channelName} (+91 ${cleanPhone}).`,
+          msg: res.data?.message || `SMS OTP dispatched to +91 ${cleanPhone}.`,
           success: '1',
           phone: cleanPhone,
-          channel,
+          channel: 'sms',
           ...res.data
         }]
       };
     } catch (err) {
-      console.warn('master-api auth/whatsapp/send-otp failed, trying OTT API fallback:', err);
+      console.warn('master-api SMS send-otp failed, trying OTT API fallback:', err);
     }
 
-    // 2. Fallback via OTT API /send_otp
+    // 2. Fallback via OTT API /send_otp (SMS)
     try {
-      return await postNioxData('/send_otp', { phone: cleanPhone, mobile: cleanPhone, action, channel });
-    } catch (err) {
-      console.warn('OTT API /send_otp failed, trying passenger auth fallback:', err);
-    }
-
-    // 3. Fallback via Passenger Auth
-    try {
-      const res = await axios.post('https://master-api.nioxon.cloud/api/v1/passenger/auth/send-otp', {
-        mobile: cleanPhone,
-        channel
-      });
-      return {
-        Niox_Play_App: [{
-          msg: `OTP code dispatched to your ${channelName} (+91 ${cleanPhone}).`,
-          success: '1',
-          phone: cleanPhone,
-          channel,
-          ...res.data
-        }]
-      };
+      return await postNioxData('/send_otp', { phone: cleanPhone, mobile: cleanPhone, action, channel: 'sms' });
     } catch (err) {
       throw err;
     }
   },
   async login(phone, otp) {
     const cleanPhone = String(phone).replace(/[^0-9]/g, '').slice(-10);
+    const masterBase = getMasterApiBase();
     
     // 1. Primary OTT API /login
     try {
@@ -67,24 +50,25 @@ export default {
       console.warn('OTT API /login failed, attempting master API verify-otp:', err);
     }
 
-    // 2. Direct Fallback to Master API WhatsApp Auth
+    // 2. Direct Fallback to Master API Passenger SMS Verify OTP
     try {
-      const res = await axios.post('https://master-api.nioxon.cloud/api/v1/auth/whatsapp/verify-otp', {
+      const res = await axios.post(`${masterBase}/passenger/auth/verify-otp`, {
         mobile: cleanPhone,
         otp: String(otp),
         action: 'login'
       });
-      if (res.data && res.data.success) {
+      const payload = res.data?.data || res.data;
+      if (res.data?.success && payload?.token) {
         return {
           Niox_Play_App: [{
             success: '1',
             msg: 'Login successfully...',
-            token: res.data.token,
-            user_id: res.data.user?.id || 1,
-            name: res.data.user?.name || `Passenger_${cleanPhone.slice(-4)}`,
-            email: res.data.user?.email || `${cleanPhone}@nioxplay.com`,
+            token: payload.token,
+            user_id: payload.user?.id || 1,
+            name: payload.user?.name || `Passenger_${cleanPhone.slice(-4)}`,
+            email: payload.user?.email || `${cleanPhone}@nioxplay.com`,
             phone: cleanPhone,
-            ...res.data
+            ...payload
           }]
         };
       }
@@ -92,7 +76,7 @@ export default {
       console.warn('Master API verify-otp failed:', err);
     }
 
-    // Default return or re-throw
+    // Default fallback
     return postNioxData('/login', { phone: cleanPhone, otp: String(otp) });
   },
   async signup(name, phone, email) {

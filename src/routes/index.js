@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import axios from 'axios'
 import Home from '@/pages/Home.vue'
 import Details from '@/pages/movies/MovieDetails.vue'
 import WatchMovie from '@/pages/movies/WatchMovie.vue'
@@ -15,10 +16,9 @@ import Login from '@/pages/auth/Login.vue'
 import Signup from '@/pages/auth/Signup.vue'
 import Watchlist from '@/pages/Watchlist.vue'
 import Wallet from '@/pages/Wallet.vue'
-import BusBooking from '@/pages/travel/BusBooking.vue'
-import MyTickets from '@/pages/travel/MyTickets.vue'
-import FoodHalts from '@/pages/travel/FoodHalts.vue'
 import CmsPageDetail from '@/pages/cms/CmsPageDetail.vue'
+import { useAuth } from '@/store/useAuth'
+import { getMasterApiBase, openEcosystemApp } from '@/utils/ecosystem'
 
 const routes = [
   { path: '/', component: Home },
@@ -40,12 +40,12 @@ const routes = [
   { path: '/signup', component: Signup },
   { path: '/watchlist', component: Watchlist },
   
-  // 🚌 TakeBus Travel & Transit Hub
-  { path: '/travel', component: BusBooking },
-  { path: '/travel/bus', component: BusBooking },
-  { path: '/travel/tickets', component: MyTickets },
-  { path: '/travel/halts', component: FoodHalts },
-  { path: '/travel/food', component: FoodHalts },
+  // 🚌 TakeBus Travel Portal (forced external redirect to takebus.in / niox-tickets.test)
+  { path: '/travel', component: Home, meta: { redirectTakeBusPath: '/' } },
+  { path: '/travel/bus', component: Home, meta: { redirectTakeBusPath: '/' } },
+  { path: '/travel/tickets', component: Home, meta: { redirectTakeBusPath: '/my-bookings' } },
+  { path: '/travel/halts', component: Home, meta: { redirectTakeBusPath: '/food-halts' } },
+  { path: '/travel/food', component: Home, meta: { redirectTakeBusPath: '/food-halts' } },
 
   // 📄 Dynamic CMS & Legal Policies Engine (Connected to Database & Admin API)
   { path: '/page/:slug', component: CmsPageDetail },
@@ -64,6 +64,48 @@ const router = createRouter({
   scrollBehavior() {
     return { top: 0, behavior: 'smooth' }
   }
+})
+
+router.beforeEach(async (to, from, next) => {
+  const { user, setUser } = useAuth()
+
+  // 🔑 Intercept incoming Cross-App SSO Token
+  const ssoToken = to.query.sso_token || to.query.token
+  if (ssoToken && typeof ssoToken === 'string') {
+    try {
+      const res = await axios.get(`${getMasterApiBase()}/auth/sso/verify`, {
+        headers: { Authorization: `Bearer ${ssoToken}` },
+        timeout: 5000
+      })
+      const profile = res.data?.user || res.data?.data || res.data
+      if (profile) {
+        setUser({
+          ...profile,
+          user_id: profile.id || profile.user_id || 1,
+          phone: profile.mobile || profile.phone || '',
+          token: ssoToken
+        })
+      }
+    } catch (e) {
+      console.warn('NioxPlay SSO verification warning:', e)
+    }
+    const query = { ...to.query }
+    delete query.sso_token
+    delete query.token
+    delete query.phone
+    return next({ path: to.path === '/login' || to.path === '/signup' ? '/' : to.path, query, replace: true })
+  }
+
+  // 🚌 Force any /travel* navigation to TakeBus (takebus.in live / niox-tickets.test dev) with SSO
+  if (to.path === '/travel' || to.path.startsWith('/travel/')) {
+    const mappedPath = to.meta?.redirectTakeBusPath || (
+      to.path.includes('tickets') ? '/my-bookings' : (to.path.includes('halts') || to.path.includes('food') ? '/food-halts' : '/')
+    )
+    await openEcosystemApp('takebus', { path: mappedPath, user: user.value, sameTab: true })
+    return false
+  }
+
+  return next()
 })
 
 export default router

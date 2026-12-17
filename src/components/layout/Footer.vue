@@ -2,6 +2,8 @@
 import { ref, onMounted, computed } from 'vue'
 import CmsService from '@/services/cms.service'
 import { connectionState } from '@/store/api'
+import { useAuth } from '@/store/useAuth'
+import { buildEcosystemUrl, openEcosystemApp } from '@/utils/ecosystem'
 import {
   FileText,
   ShieldCheck,
@@ -13,6 +15,16 @@ import {
   ChevronRight,
   Heart
 } from 'lucide-vue-next'
+
+const { user } = useAuth()
+const takebusUrl = computed(() => buildEcosystemUrl('takebus'))
+const foodHaltsUrl = computed(() => buildEcosystemUrl('takebus', '/food-halts'))
+const creatorsUrl = computed(() => buildEcosystemUrl('creator'))
+const adsUrl = computed(() => buildEcosystemUrl('ads'))
+
+const launchApp = async (targetApp, path = '') => {
+  await openEcosystemApp(targetApp, { path, user: user.value })
+}
 
 const pages = ref([])
 const isLoading = ref(true)
@@ -112,16 +124,16 @@ onMounted(fetchPages)
               </router-link>
             </li>
             <li>
-              <router-link to="/travel" class="hover:text-white transition flex items-center gap-1 group">
+              <a :href="takebusUrl" target="_blank" rel="noopener noreferrer" @click.prevent="launchApp('takebus')" class="hover:text-white transition flex items-center gap-1 group cursor-pointer">
                 <ChevronRight class="w-2.5 h-2.5 text-slate-600 group-hover:text-blue-400 group-hover:translate-x-0.5 transition-transform" />
-                <span>TakeBus Travel Portal</span>
-              </router-link>
+                <span>TakeBus Travel Portal ↗</span>
+              </a>
             </li>
             <li>
-              <router-link to="/travel/halts" class="hover:text-white transition flex items-center gap-1 group">
+              <a :href="foodHaltsUrl" target="_blank" rel="noopener noreferrer" @click.prevent="launchApp('takebus', '/food-halts')" class="hover:text-white transition flex items-center gap-1 group cursor-pointer">
                 <ChevronRight class="w-2.5 h-2.5 text-slate-600 group-hover:text-blue-400 group-hover:translate-x-0.5 transition-transform" />
-                <span>Highway Food Halts</span>
-              </router-link>
+                <span>Highway Food Halts ↗</span>
+              </a>
             </li>
           </ul>
         </div>
@@ -160,13 +172,13 @@ onMounted(fetchPages)
               </router-link>
             </li>
             <li>
-              <a href="https://creators.nioxplay.com" target="_blank" class="hover:text-white transition flex items-center gap-1 group">
+              <a :href="creatorsUrl" target="_blank" rel="noopener noreferrer" @click.prevent="launchApp('creator')" class="hover:text-white transition flex items-center gap-1 group cursor-pointer">
                 <Sparkles class="w-3 h-3 text-pink-400" />
                 <span>Creator Studio ↗</span>
               </a>
             </li>
             <li>
-              <a href="https://ads.nioxplay.com" target="_blank" class="hover:text-white transition flex items-center gap-1 group">
+              <a :href="adsUrl" target="_blank" rel="noopener noreferrer" @click.prevent="launchApp('ads')" class="hover:text-white transition flex items-center gap-1 group cursor-pointer">
                 <Radio class="w-3 h-3 text-purple-400" />
                 <span>NIOX Ads Portal ↗</span>
               </a>
