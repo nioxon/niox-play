@@ -177,7 +177,27 @@ export const resolveMediaUrl = (path) => {
   
   // If already full HTTP/HTTPS URL
   if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('blob:') || path.startsWith('data:')) {
-    // If Backblaze raw URL, rewrite to CDN
+    // When on in-bus offline Wi-Fi, map cloud CDN/Backblaze URLs to the local bus box (/storage/...)
+    if (connectionState.isLocalBus && connectionState.mediaBase && !path.includes('192.168.') && !path.includes('.lan') && !path.includes('/api/v1/device/play-ad')) {
+      try {
+        const parsed = new URL(path);
+        const host = parsed.hostname.toLowerCase();
+        const pathname = parsed.pathname.replace(/^\/+/, '');
+        if (host.includes('backblazeb2.com')) {
+          const parts = pathname.split(/\/?niox-main-bucket\//);
+          const rel = parts.length > 1 ? parts[1].replace(/^\/+/, '') : pathname;
+          return `${connectionState.mediaBase}/storage/${rel}`;
+        }
+        if (host === 'cdn.nioxplay.com' || host.endsWith('.nioxon.cloud') || host.endsWith('.nioxplay.com')) {
+          const rel = pathname.startsWith('storage/') ? pathname : `storage/${pathname}`;
+          return `${connectionState.mediaBase}/${rel}`;
+        }
+      } catch {
+        // Fallback to raw path
+      }
+    }
+
+    // If Backblaze raw URL on cloud web, rewrite to Cloudflare CDN
     if (path.includes('backblazeb2.com')) {
       const parts = path.split(/\/niox-main-bucket\//);
       if (parts.length > 1) {
