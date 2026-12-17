@@ -21,14 +21,34 @@ export const checkEdgeConnectivity = async () => {
   if (typeof window === 'undefined') return false;
 
   const host = window.location.hostname.toLowerCase();
+  const protocol = window.location.protocol;
+  const isNative = Boolean(
+    (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) ||
+    protocol === 'capacitor:' ||
+    protocol === 'ionic:'
+  );
   const isCloudHost = host === 'nioxplay.com' || host.endsWith('.nioxplay.com') || host.endsWith('.nioxon.cloud') || host.endsWith('.nioxon.ink');
 
+  // Browsers strictly block Mixed Content (HTTPS page probing plain HTTP 192.168.x.x).
+  // Skip LAN HTTP probing on public HTTPS cloud hosts so playback & startup stay error-free.
+  if (!isNative && protocol === 'https:' && isCloudHost) {
+    connectionState.mode = 'CLOUD_STREAMING';
+    connectionState.isLocalBus = false;
+    connectionState.apiBase = 'https://nioxplay.nioxon.cloud/api/v1';
+    connectionState.mediaBase = 'https://cdn.nioxplay.com';
+    connectionState.badge = '☁️ NioxPlay Cloud';
+    connectionState.lastProbedAt = Date.now();
+    return false;
+  }
+
+  const isLocalEdgeHost = host === '192.168.1.2' || host === '192.168.4.1' || host.endsWith('.lan') || host.endsWith('.local');
   const candidateEdgeEndpoints = [
-    ...(isCloudHost ? [] : [`${window.location.origin}/api/v1/ping`]),
-    'http://192.168.1.2:3000/api/v1/ping',
+    ...(isLocalEdgeHost ? [`${window.location.origin}/api/v1/ping`] : []),
     'http://192.168.1.2/api/v1/ping',
-    'http://192.168.4.1/api/v1/ping',
-    'http://nioxplay.local/api/v1/ping'
+    'http://192.168.1.2:3000/api/v1/ping',
+    'http://nioxplay.lan/api/v1/ping',
+    'http://nioxplay.local/api/v1/ping',
+    'http://192.168.4.1/api/v1/ping'
   ];
 
   for (const endpoint of candidateEdgeEndpoints) {
@@ -121,7 +141,7 @@ export const getBaseUrl = () => {
     const port = window.location.port;
 
     // 2. Direct browser access to in-bus local captive box
-    if (port === '8080' || port === '8000' || port === '3000' || host === '192.168.4.1' || host === '192.168.1.2' || host === 'nioxplay.local') {
+    if (port === '8080' || port === '8000' || port === '3000' || host === '192.168.4.1' || host === '192.168.1.2' || host.endsWith('.lan') || host === 'nioxplay.local') {
       return `${window.location.origin}/api/v1`;
     }
 
@@ -184,7 +204,7 @@ export const resolveMediaUrl = (path) => {
     const host = window.location.hostname.toLowerCase();
     const port = window.location.port;
 
-    if (port === '8080' || port === '8000' || port === '3000' || host === '192.168.4.1' || host === '192.168.1.2' || host === 'nioxplay.local') {
+    if (port === '8080' || port === '8000' || port === '3000' || host === '192.168.4.1' || host === '192.168.1.2' || host.endsWith('.lan') || host === 'nioxplay.local') {
       return `${window.location.origin}/${cleanPath}`;
     }
 
