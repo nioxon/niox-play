@@ -1,6 +1,7 @@
 import { ref, nextTick } from 'vue'
 import axios from 'axios'
-import { postNioxData, connectionState, getNetworkContext, isLocalBusConnected } from './api'
+import Hls from 'hls.js'
+import { postNioxData, connectionState, getNetworkContext, isLocalBusConnected, resolveMediaUrl } from './api'
 import { useWallet } from './useWallet'
 
 export function useAdsEngine(adType, options = {}) {
@@ -9,6 +10,9 @@ export function useAdsEngine(adType, options = {}) {
   const adVideoRef = ref(null)
   const currentAd = ref(null)
   const isAdMuted = ref(false)
+  let adHlsInstance = null
+  const isImageAsset = (url) => /\.(jpg|jpeg|png|webp|gif|avif)($|\?)/i.test(String(url || ''))
+  const isHlsAsset = (url) => /\.m3u8($|\?)/i.test(String(url || ''))
   
   // YouTube-Style Multi-Ad Pod Queue (e.g. Ad 1 of 2, Ad 2 of 2)
   const adPodQueue = ref([])
@@ -81,13 +85,14 @@ export function useAdsEngine(adType, options = {}) {
       const payload = {
         session_id: ad.sessionId || ('ad_sess_' + ad.id + '_' + Date.now()),
         event: event, // impression, start, first_quartile, midpoint, third_quartile, complete, skip, click
+        event_type: event,
         ad_id: String(ad.id),
         campaign_id: String(ad.campaign_id || ad.id),
         campaign_name: ad.title || '',
         title: ad.title || '',
         creative_id: String(ad.creative_id || ad.id),
-        video_url: ad.video_url || '',
-        placement_type: 'video_player',
+        video_url: ad.url || ad.video_url || '',
+        placement_type: options.placementType || 'video_player',
         delivery_channel: netContext.delivery_channel,
         network_type: netContext.network_type,
         is_local_bus: netContext.is_local_bus,
@@ -136,9 +141,10 @@ export function useAdsEngine(adType, options = {}) {
   const handleAdClick = async () => {
     if (currentAd.value) {
       logTelemetry('click', adVideoRef.value?.currentTime || 0, false);
-      
-      if (currentAd.value.clickUrl) {
-        window.open(currentAd.value.clickUrl, '_blank');
+
+      const targetUrl = String(currentAd.value.clickUrl || '').trim();
+      if (/^https?:\/\//i.test(targetUrl)) {
+        window.open(targetUrl, '_blank', 'noopener,noreferrer');
       }
     }
   };
@@ -201,7 +207,8 @@ export function useAdsEngine(adType, options = {}) {
     };
 
     const skipSeconds = adData.skip_time !== undefined && adData.skip_time !== null ? Number(adData.skip_time) : 5;
-    const mediaUrl = adData.video_url || adData.url || adData.file_url || '';
+    const rawMediaUrl = adData.video_url || adData.url || adData.file_url || '';
+    const mediaUrl = rawMediaUrl ? resolveMediaUrl(rawMediaUrl) : '';
     const adSessionToken = 'ad_sess_' + (adData.campaign_id || adData.id || '1') + '_' + Date.now() + '_' + Math.random().toString(36).substring(2, 9);
 
     currentAd.value = {
@@ -243,7 +250,7 @@ export function useAdsEngine(adType, options = {}) {
       return;
     }
 
-    const isImage = mediaUrl.includes('.jpg') || mediaUrl.includes('.png') || mediaUrl.includes('.jpeg') || mediaUrl.includes('.webp');
+    const isImage = isImageAsset(mediaUrl);
 
     if (isImage) {
       logTelemetry('impression', 0, false);
@@ -263,48 +270,65 @@ export function useAdsEngine(adType, options = {}) {
       return;
     }
 
-    // Video Ad Handling
+    // Video Ad Handling (supports MP4/WebM & HLS .m3u8)
     nextTick(() => {
       const vid = adVideoRef.value;
       if (!vid) return;
+
+      if (adHlsInstance) {
+        try { adHlsInstance.destroy(); } catch (e) {}
+        adHlsInstance = null;
+      }
 
       clearInterval(adTimer);
       adTimer = setInterval(() => {
         if (adSkipCountdown.value > 0) adSkipCountdown.value--;
       }, 1000);
 
-      // Only assign if src is changing to prevent browser cancelling in-flight request
-      if (vid.src !== mediaUrl) {
-        vid.src = mediaUrl;
-      }
-      // Attempt unmuted playback with full audio by default
-      vid.muted = false;
-      vid.volume = 1;
-      isAdMuted.value = false;
+      const attemptPlay = () => {
+        vid.muted = false;
+        vid.volume = 1;
+        isAdMuted.value = false;
 
-      // Call play() safely without calling .load() to prevent AbortError
-      const playPromise = vid.play();
-      if (playPromise !== undefined) {
-        playPromise.then(() => {
-          logTelemetry('impression', 0, false);
-          isAdMuted.value = Boolean(vid.muted);
-        }).catch((err) => {
-          if (err.name === 'NotAllowedError' || err.name === 'NotSupportedError') {
-            // Browser autoplay policy blocked unmuted playback without prior user interaction;
-            // Mute video so visual playback begins, and display "Tap to Unmute" button
-            vid.muted = true;
-            isAdMuted.value = true;
-            vid.play().then(() => {
-              logTelemetry('impression', 0, false);
-            }).catch((retryErr) => {
-              console.warn('Ad muted playback also prevented:', retryErr);
-            });
-          } else if (err.name === 'AbortError') {
-            // Handled harmless browser stream interruption
-          } else {
-            console.warn('Ad auto-play prevented or stream failed:', err);
+        const playPromise = vid.play();
+        if (playPromise !== undefined) {
+          playPromise.then(() => {
+            logTelemetry('impression', 0, false);
+            isAdMuted.value = Boolean(vid.muted);
+          }).catch((err) => {
+            if (err.name === 'NotAllowedError' || err.name === 'NotSupportedError') {
+              vid.muted = true;
+              isAdMuted.value = true;
+              vid.play().then(() => {
+                logTelemetry('impression', 0, false);
+              }).catch((retryErr) => {
+                console.warn('Ad muted playback also prevented:', retryErr);
+              });
+            } else if (err.name !== 'AbortError') {
+              console.warn('Ad auto-play prevented or stream failed:', err);
+            }
+          });
+        }
+      };
+
+      if (isHlsAsset(mediaUrl) && Hls.isSupported()) {
+        vid.removeAttribute('src');
+        adHlsInstance = new Hls({ enableWorker: true, lowLatencyMode: false });
+        adHlsInstance.loadSource(mediaUrl);
+        adHlsInstance.attachMedia(vid);
+        adHlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
+          attemptPlay();
+        });
+        adHlsInstance.on(Hls.Events.ERROR, (evt, data) => {
+          if (data.fatal) {
+            onAdError(data);
           }
         });
+      } else {
+        if (vid.src !== mediaUrl) {
+          vid.src = mediaUrl;
+        }
+        attemptPlay();
       }
     });
   };
@@ -321,7 +345,7 @@ export function useAdsEngine(adType, options = {}) {
     
     try {
       const telemetry = getPassengerTelemetry();
-      const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('TIMEOUT')), 2500));
+      const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('TIMEOUT')), 4500));
       
       const netContext = getNetworkContext();
       const fetchAdPromise = postNioxData('/ads', { 
@@ -428,6 +452,11 @@ export function useAdsEngine(adType, options = {}) {
     isAdLoading.value = false;
     clearInterval(adTimer);
 
+    if (adHlsInstance) {
+      try { adHlsInstance.destroy(); } catch (e) {}
+      adHlsInstance = null;
+    }
+
     if (adVideoRef.value) {
       try {
         adVideoRef.value.pause();
@@ -435,14 +464,14 @@ export function useAdsEngine(adType, options = {}) {
       } catch (e) {}
     }
 
-    // Credit NioxCoin profit sharing reward to NX-Wallet
-    try {
-      const fullReward = currentAd.value?.rewardCoins || activeRewardCoins.value || 10;
-      const partialReward = Math.round(fullReward / 2) || 5;
-      const rewardCoins = wasWatchedFully ? fullReward : partialReward;
-      recordAdWatchReward(rewardCoins, currentAd.value?.title || 'Sponsored Cinema Ad');
-    } catch (e) {
-      console.warn('Could not credit ad reward:', e);
+    // Credit NioxCoin profit sharing reward to NX-Wallet only if ad actually played (not errored before playing)
+    if (wasWatchedFully) {
+      try {
+        const rewardCoins = currentAd.value?.rewardCoins || activeRewardCoins.value || 10;
+        recordAdWatchReward(rewardCoins, currentAd.value?.title || 'Sponsored Cinema Ad');
+      } catch (e) {
+        console.warn('Could not credit ad reward:', e);
+      }
     }
 
     // Advance nextAdTime relative to movie playhead position to guarantee no immediate re-triggering
@@ -505,7 +534,7 @@ export function useAdsEngine(adType, options = {}) {
     if (adPodQueue.value && currentPodIndex.value < adPodQueue.value.length - 1) {
       playPodAdAtIndex(currentPodIndex.value + 1);
     } else {
-      finishAllAds(true);
+      finishAllAds(false);
     }
   };
 
@@ -536,6 +565,14 @@ export function useAdsEngine(adType, options = {}) {
 
   const cleanupAds = () => {
     clearInterval(adTimer);
+    if (adHlsInstance) {
+      try { adHlsInstance.destroy(); } catch (e) {}
+      adHlsInstance = null;
+    }
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('click', handleUserGesture, { capture: true });
+      window.removeEventListener('touchstart', handleUserGesture, { capture: true });
+    }
     isAdPlaying.value = false;
     isAdLoading.value = false;
   };

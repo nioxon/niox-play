@@ -62,19 +62,23 @@ onMounted(async () => {
       }
     })
 
-    // Ingest sponsored hero sliders if configured in nioxapi
-    if (heroAdRes && (heroAdRes.image_url || heroAdRes.video_url || heroAdRes.ads?.length > 0)) {
-      const rawHeroAds = heroAdRes.ads?.length > 0 ? heroAdRes.ads : [heroAdRes]
-      const sponsoredHeroSlides = rawHeroAds
-        .filter(ad => ad && (ad.image_url || ad.video_url))
+    // Ingest sponsored hero sliders if configured in nioxapi / ott-api
+    const heroRaw = heroAdRes?.Niox_Play_App !== undefined ? heroAdRes.Niox_Play_App : (heroAdRes?.ads || heroAdRes)
+    const heroAdList = Array.isArray(heroRaw)
+      ? heroRaw
+      : (heroRaw?.ads?.length ? heroRaw.ads : (heroRaw && (heroRaw.image_url || heroRaw.video_url || heroRaw.file_url) ? [heroRaw] : []))
+
+    if (heroAdList.length > 0) {
+      const sponsoredHeroSlides = heroAdList
+        .filter(ad => ad && (ad.image_url || ad.video_url || ad.file_url))
         .map(ad => ({
           id: `ad-hero-${ad.id}`,
           campaignId: ad.campaign_id || ad.id,
           creativeId: ad.creative_id || ad.id,
           title: ad.title || 'Featured Special',
           type: 'ad',
-          image: resolveImage(ad.image_url || ad.video_url),
-          image_mobile: resolveImage(ad.mobile_image_url || ad.thumbnail || ad.image_url || ad.video_url),
+          image: resolveImage(ad.image_url || ad.file_url || ad.video_url),
+          image_mobile: resolveImage(ad.mobile_image_url || ad.thumbnail || ad.image_url || ad.file_url || ad.video_url),
           quality: 'SPONSORED',
           rating: 'Ad',
           description: decodeHtml(ad.description || ''),
@@ -102,17 +106,21 @@ onMounted(async () => {
       }))
     }))
 
-    // Ingest sponsored poster ads if configured in nioxapi
-    if (posterAdRes && (posterAdRes.image_url || posterAdRes.video_url || posterAdRes.ads?.length > 0)) {
-      const rawPosterAds = posterAdRes.ads?.length > 0 ? posterAdRes.ads : [posterAdRes]
-      const sponsoredPosters = rawPosterAds
-        .filter(ad => ad && (ad.image_url || ad.video_url))
+    // Ingest sponsored poster ads if configured in nioxapi / ott-api
+    const posterRaw = posterAdRes?.Niox_Play_App !== undefined ? posterAdRes.Niox_Play_App : (posterAdRes?.ads || posterAdRes)
+    const posterAdList = Array.isArray(posterRaw)
+      ? posterRaw
+      : (posterRaw?.ads?.length ? posterRaw.ads : (posterRaw && (posterRaw.image_url || posterRaw.video_url || posterRaw.file_url) ? [posterRaw] : []))
+
+    if (posterAdList.length > 0) {
+      const sponsoredPosters = posterAdList
+        .filter(ad => ad && (ad.image_url || ad.video_url || ad.file_url))
         .map(ad => ({
           id: `ad-poster-${ad.id}`,
           campaignId: ad.campaign_id || ad.id,
           creativeId: ad.creative_id || ad.id,
           title: ad.title || 'Partner Promotion',
-          image: resolveImage(ad.image_url || ad.video_url),
+          image: resolveImage(ad.image_url || ad.file_url || ad.video_url),
           type: 'ad',
           match: ad.sponsor_tag || 'SPONSORED',
           year: ad.cta_text || 'Learn More',
@@ -121,7 +129,7 @@ onMounted(async () => {
         }))
 
       if (sponsoredPosters.length > 0) {
-        mappedSections.splice(1, 0, {
+        mappedSections.splice(Math.min(1, mappedSections.length), 0, {
           id: 'sponsored-spotlight',
           title: 'Featured Partner Spotlight',
           items: sponsoredPosters

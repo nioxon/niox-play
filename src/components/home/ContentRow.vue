@@ -1,7 +1,7 @@
 <script setup>
 import { ref, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { postNioxData } from '@/store/api'
+import { postNioxData, getNetworkContext } from '@/store/api'
 
 const props = defineProps({
   title: {
@@ -38,20 +38,31 @@ const rowRef = ref(null)
 
 const router = useRouter()
 
-const trackAdImpression = (item) => {
-  if (!item || !item.isSponsored || item._impressionTracked) return
-  item._impressionTracked = true
+const sendPosterAdTrack = (item, eventName) => {
   const storedUser = localStorage.getItem('niox_user')
   let phone = ''
-  try { if (storedUser) phone = JSON.parse(storedUser).phone || '' } catch(e){}
-  postNioxData('/ads/track', {
-    campaign_id: item.campaignId || item.id,
-    creative_id: item.creativeId || null,
-    event_type: 'impression',
+  try { if (storedUser) phone = JSON.parse(storedUser).phone || '' } catch (e) {}
+  const netContext = getNetworkContext()
+  postNioxData('/ad_track', {
+    campaign_id: String(item.campaignId || item.id),
+    creative_id: item.creativeId ? String(item.creativeId) : null,
+    event: eventName,
+    event_type: eventName,
     placement_type: 'poster',
+    delivery_channel: netContext.delivery_channel,
+    network_type: netContext.network_type,
+    is_local_bus: netContext.is_local_bus,
+    bus_id: netContext.bus_id,
+    seat_number: netContext.seat_number,
     user_phone: phone,
     device_type: /Mobile|Android|iPhone/i.test(navigator.userAgent) ? 'mobile' : 'desktop'
   }).catch(() => {})
+}
+
+const trackAdImpression = (item) => {
+  if (!item || !item.isSponsored || item._impressionTracked) return
+  item._impressionTracked = true
+  sendPosterAdTrack(item, 'impression')
 }
 
 // Create a local reactive array for infinite scrolling
@@ -68,19 +79,10 @@ watch(() => props.items, (newItems) => {
 
 const handleItemClick = (item) => {
   if (item.isSponsored) {
-    const storedUser = localStorage.getItem('niox_user')
-    let phone = ''
-    try { if (storedUser) phone = JSON.parse(storedUser).phone || '' } catch(e){}
-    postNioxData('/ads/track', {
-      campaign_id: item.campaignId || item.id,
-      creative_id: item.creativeId || null,
-      event_type: 'click',
-      placement_type: 'poster',
-      user_phone: phone,
-      device_type: /Mobile|Android|iPhone/i.test(navigator.userAgent) ? 'mobile' : 'desktop'
-    }).catch(() => {})
-    if (item.clickUrl) {
-      window.open(item.clickUrl, '_blank')
+    sendPosterAdTrack(item, 'click')
+    const targetUrl = String(item.clickUrl || '').trim()
+    if (/^https?:\/\//i.test(targetUrl)) {
+      window.open(targetUrl, '_blank', 'noopener,noreferrer')
     }
     return
   }

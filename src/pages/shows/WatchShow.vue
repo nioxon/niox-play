@@ -7,6 +7,7 @@ import { useAdsEngine } from '@/store/adsEngine'
 import ShowService from '@/services/show.service'
 import { useAuth } from '@/store/useAuth'
 import ContentService from '@/services/ContentService'
+import { resolveMediaUrl } from '@/store/api'
 
 const route = useRoute()
 const router = useRouter()
@@ -243,21 +244,33 @@ const playEpisode = (ep) => {
   }
 }
 
-const loadVideoSource = (src) => {
+const loadVideoSource = (rawSrc) => {
   const video = videoRef.value
+  const src = resolveMediaUrl(rawSrc)
   if (!video || !src) return
 
-  const isHls = src.includes('.m3u8')
+  const isHls = /\.m3u8($|\?)/i.test(src)
 
   if (isHls && Hls.isSupported()) {
     if (hlsInstance) hlsInstance.destroy()
-    hlsInstance = new Hls()
+    video.removeAttribute('src')
+    hlsInstance = new Hls({ enableWorker: true })
     hlsInstance.loadSource(src)
     hlsInstance.attachMedia(video)
     hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
-      if (!isAdPlaying.value) {
+      if (!isAdPlaying.value && !isAdLoading.value) {
         video.play().catch(() => { isPlaying.value = false })
         isPlaying.value = true
+      }
+    })
+    hlsInstance.on(Hls.Events.ERROR, (e, data) => {
+      if (!data?.fatal) return
+      if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+        hlsInstance.startLoad()
+      } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+        hlsInstance.recoverMediaError()
+      } else {
+        isWaiting.value = false
       }
     })
   } else {
@@ -265,7 +278,7 @@ const loadVideoSource = (src) => {
     video.src = src
     video.load()
     video.addEventListener('loadedmetadata', () => {
-      if (!isAdPlaying.value) {
+      if (!isAdPlaying.value && !isAdLoading.value) {
         video.play().catch(() => { isPlaying.value = false })
         isPlaying.value = true
       }
@@ -494,16 +507,14 @@ const handleKeydown = (e) => {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
   wakeControls()
   window.addEventListener('keydown', handleKeydown)
-  
-  // Start Pre-roll Ad immediately
-  startAd()
-
-  fetchShowData()
   document.addEventListener('fullscreenchange', handleFullscreenChange)
   document.addEventListener('webkitfullscreenchange', handleFullscreenChange)
+
+  await fetchShowData()
+  startAd()
 })
 
 onUnmounted(() => {
@@ -552,9 +563,8 @@ onUnmounted(() => {
     <transition name="fade">
       <div v-if="isAdPlaying" class="absolute inset-0 z-[150] bg-black flex items-center justify-center pointer-events-auto">
         <video 
-          v-if="currentAd?.url && !currentAd.url.includes('.jpg') && !currentAd.url.includes('.png') && !currentAd.url.includes('.jpeg') && !currentAd.url.includes('.webp') && !currentAd.url.includes('placeholder')"
+          v-if="currentAd?.url && !/\.(jpg|jpeg|png|webp|gif|avif)($|\?)/i.test(currentAd.url) && !currentAd.url.includes('placeholder')"
           ref="adVideoRef" 
-          :src="currentAd.url" 
           preload="auto"
           playsinline 
           @timeupdate="onAdTimeUpdate"

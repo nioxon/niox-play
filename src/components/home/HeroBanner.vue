@@ -3,7 +3,7 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import WatchlistService from '@/services/watchlist.service'
 import { useAuth } from '@/store/useAuth'
-import { postNioxData } from '@/store/api'
+import { postNioxData, getNetworkContext } from '@/store/api'
 
 const props = defineProps({
   bannerData: {
@@ -43,37 +43,39 @@ const currentBannerImage = computed(() => {
 let interval
 let fadeTimeout
 
-const trackAdImpression = (ad) => {
-  if (!ad || !ad.isSponsored || ad._impressionTracked) return
-  ad._impressionTracked = true
+const sendHeroAdTrack = (ad, eventName) => {
   const storedUser = localStorage.getItem('niox_user')
   let phone = ''
-  try { if (storedUser) phone = JSON.parse(storedUser).phone || '' } catch(e){}
-  postNioxData('/ads/track', {
-    campaign_id: ad.campaignId || ad.id,
-    creative_id: ad.creativeId || null,
-    event_type: 'impression',
+  try { if (storedUser) phone = JSON.parse(storedUser).phone || '' } catch (e) {}
+  const netContext = getNetworkContext()
+  postNioxData('/ad_track', {
+    campaign_id: String(ad.campaignId || ad.id),
+    creative_id: ad.creativeId ? String(ad.creativeId) : null,
+    event: eventName,
+    event_type: eventName,
     placement_type: 'hero_slider',
+    delivery_channel: netContext.delivery_channel,
+    network_type: netContext.network_type,
+    is_local_bus: netContext.is_local_bus,
+    bus_id: netContext.bus_id,
+    seat_number: netContext.seat_number,
     user_phone: phone,
     device_type: /Mobile|Android|iPhone/i.test(navigator.userAgent) ? 'mobile' : 'desktop'
   }).catch(() => {})
 }
 
+const trackAdImpression = (ad) => {
+  if (!ad || !ad.isSponsored || ad._impressionTracked) return
+  ad._impressionTracked = true
+  sendHeroAdTrack(ad, 'impression')
+}
+
 const trackAdClick = (ad) => {
   if (!ad || !ad.isSponsored) return
-  const storedUser = localStorage.getItem('niox_user')
-  let phone = ''
-  try { if (storedUser) phone = JSON.parse(storedUser).phone || '' } catch(e){}
-  postNioxData('/ads/track', {
-    campaign_id: ad.campaignId || ad.id,
-    creative_id: ad.creativeId || null,
-    event_type: 'click',
-    placement_type: 'hero_slider',
-    user_phone: phone,
-    device_type: /Mobile|Android|iPhone/i.test(navigator.userAgent) ? 'mobile' : 'desktop'
-  }).catch(() => {})
-  if (ad.clickUrl) {
-    window.open(ad.clickUrl, '_blank')
+  sendHeroAdTrack(ad, 'click')
+  const targetUrl = String(ad.clickUrl || '').trim()
+  if (/^https?:\/\//i.test(targetUrl)) {
+    window.open(targetUrl, '_blank', 'noopener,noreferrer')
   }
 }
 

@@ -6,6 +6,7 @@ import { useAdsEngine } from '@/store/adsEngine'
 import MasalaService from '@/services/masala.service'
 import ContentService from '@/services/ContentService'
 import { useAuth } from '@/store/useAuth'
+import { resolveMediaUrl } from '@/store/api'
 
 const route = useRoute()
 const router = useRouter()
@@ -136,6 +137,7 @@ const handleVideoTap = () => {
 // Initialize Ads Engine
 const { 
   isAdPlaying, 
+  isAdLoading,
   adSkipCountdown, 
   adVideoRef, 
   currentAd, 
@@ -178,7 +180,7 @@ const togglePlay = () => {
 }
 
 const playCurrentVideo = () => {
-  const src = currentShort.value?.videoUrl
+  const src = resolveMediaUrl(currentShort.value?.videoUrl)
   const video = videoRef.value
   if (!src || !video) return
   
@@ -188,7 +190,7 @@ const playCurrentVideo = () => {
   isVideoBuffering.value = true
 
   const startPlayback = () => {
-    if (!isAdPlaying.value) {
+    if (!isAdPlaying.value && !isAdLoading.value) {
       video.muted = isMuted.value
       video.volume = 1
       const p = video.play()
@@ -417,9 +419,8 @@ onUnmounted(() => {
       <transition name="fade">
         <div v-if="isAdPlaying" class="absolute inset-0 z-[150] bg-black flex items-center justify-center pointer-events-auto">
           <video 
-            v-if="currentAd?.url && !currentAd.url.includes('.jpg') && !currentAd.url.includes('.png') && !currentAd.url.includes('.jpeg') && !currentAd.url.includes('.webp') && !currentAd.url.includes('placeholder')"
+            v-if="currentAd?.url && !/\.(jpg|jpeg|png|webp|gif|avif)($|\?)/i.test(currentAd.url) && !currentAd.url.includes('placeholder')"
             ref="adVideoRef" 
-            :src="currentAd.url" 
             preload="auto"
             playsinline 
             @timeupdate="onAdTimeUpdate"
