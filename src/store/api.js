@@ -42,13 +42,18 @@ export const checkEdgeConnectivity = async () => {
   }
 
   const isLocalEdgeHost = host === '192.168.1.2' || host === '192.168.4.1' || host.endsWith('.lan') || host.endsWith('.local');
+  const isHttpsBrowser = !isNative && protocol === 'https:';
   const candidateEdgeEndpoints = [
     ...(isLocalEdgeHost ? [`${window.location.origin}/api/v1/ping`] : []),
-    'http://192.168.1.2/api/v1/ping',
-    'http://192.168.1.2:3000/api/v1/ping',
-    'http://nioxplay.lan/api/v1/ping',
-    'http://nioxplay.local/api/v1/ping',
-    'http://192.168.4.1/api/v1/ping'
+    ...(isHttpsBrowser
+      ? ['https://nioxplay.lan/api/v1/ping', 'https://192.168.1.2/api/v1/ping']
+      : [
+          'http://192.168.1.2/api/v1/ping',
+          'http://192.168.1.2:3000/api/v1/ping',
+          'http://nioxplay.lan/api/v1/ping',
+          'http://nioxplay.local/api/v1/ping',
+          'http://192.168.4.1/api/v1/ping'
+        ])
   ];
 
   for (const endpoint of candidateEdgeEndpoints) {
