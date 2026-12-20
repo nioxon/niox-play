@@ -1,6 +1,17 @@
 import axios from 'axios'
 import { connectionState } from '../store/api'
 
+const isLocalEdgeHost = () => {
+  if (typeof window === 'undefined') return false
+  const host = window.location.hostname.toLowerCase()
+  return (
+    host === '192.168.1.2' ||
+    host === '192.168.4.1' ||
+    host.endsWith('.lan') ||
+    host.endsWith('.local')
+  )
+}
+
 // Resolve API Base dynamically:
 // Local environment: https://nioxapi.test/api/v1 (or local server)
 // Production & Native app: https://master-api.nioxon.cloud/api/v1
@@ -10,6 +21,10 @@ export const getCmsApiBase = () => {
   }
 
   if (typeof window !== 'undefined') {
+    if (isLocalEdgeHost()) {
+      return `${window.location.origin}/api/v1`
+    }
+
     const isNative = Boolean(
       (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) ||
       window.location.protocol === 'capacitor:' ||
@@ -23,8 +38,7 @@ export const getCmsApiBase = () => {
     if (
       host === 'localhost' ||
       host === '127.0.0.1' ||
-      host.endsWith('.test') ||
-      host.endsWith('.local')
+      host.endsWith('.test')
     ) {
       return 'https://nioxapi.test/api/v1'
     }
@@ -263,22 +277,24 @@ class CmsService {
         return data
       }
     } catch (err) {
-      console.warn('[CmsService] API fetch failed, trying cloud fallback...', err?.message)
-      
-      // Fallback to cloud master API if local failed
-      try {
-        const cloudClient = axios.create({
-          baseURL: 'https://master-api.nioxon.cloud/api/v1',
-          timeout: 6000
-        })
-        const res = await cloudClient.get('/pages', { params: { target_app: targetApp } })
-        const cloudData = res.data?.data || res.data || []
-        if (Array.isArray(cloudData) && cloudData.length > 0) {
-          this.listCache = cloudData
-          return cloudData
+      if (!connectionState.isLocalBus && !isLocalEdgeHost()) {
+        console.warn('[CmsService] API fetch failed, trying cloud fallback...', err?.message)
+
+        // Fallback to cloud master API only outside offline in-bus edge environments
+        try {
+          const cloudClient = axios.create({
+            baseURL: 'https://master-api.nioxon.cloud/api/v1',
+            timeout: 6000
+          })
+          const res = await cloudClient.get('/pages', { params: { target_app: targetApp } })
+          const cloudData = res.data?.data || res.data || []
+          if (Array.isArray(cloudData) && cloudData.length > 0) {
+            this.listCache = cloudData
+            return cloudData
+          }
+        } catch (cloudErr) {
+          console.warn('[CmsService] Cloud fallback also failed, using bundled offline seeds:', cloudErr?.message)
         }
-      } catch (cloudErr) {
-        console.warn('[CmsService] Cloud fallback also failed, using bundled offline seeds:', cloudErr?.message)
       }
     }
 
@@ -307,22 +323,24 @@ class CmsService {
         return page
       }
     } catch (err) {
-      console.warn(`[CmsService] Failed to fetch page '${cleanSlug}' from primary API:`, err?.message)
+      if (!connectionState.isLocalBus && !isLocalEdgeHost()) {
+        console.warn(`[CmsService] Failed to fetch page '${cleanSlug}' from primary API:`, err?.message)
 
-      // Fallback to cloud master API
-      try {
-        const cloudClient = axios.create({
-          baseURL: 'https://master-api.nioxon.cloud/api/v1',
-          timeout: 6000
-        })
-        const res = await cloudClient.get(`/pages/${cleanSlug}`)
-        const cloudPage = res.data?.data || res.data
-        if (cloudPage && cloudPage.content) {
-          this.cache.set(cleanSlug, cloudPage)
-          return cloudPage
+        // Fallback to cloud master API only outside offline in-bus edge environments
+        try {
+          const cloudClient = axios.create({
+            baseURL: 'https://master-api.nioxon.cloud/api/v1',
+            timeout: 6000
+          })
+          const res = await cloudClient.get(`/pages/${cleanSlug}`)
+          const cloudPage = res.data?.data || res.data
+          if (cloudPage && cloudPage.content) {
+            this.cache.set(cleanSlug, cloudPage)
+            return cloudPage
+          }
+        } catch (cloudErr) {
+          console.warn(`[CmsService] Cloud fetch for '${cleanSlug}' failed:`, cloudErr?.message)
         }
-      } catch (cloudErr) {
-        console.warn(`[CmsService] Cloud fetch for '${cleanSlug}' failed:`, cloudErr?.message)
       }
     }
 
