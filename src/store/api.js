@@ -5,12 +5,41 @@ import { useToast } from './useToast';
 // Mode 1: LOCAL_BUS_EDGE -> In-Bus Wi-Fi hardware box (100% Free Zero-Data Streaming)
 // Mode 2: CLOUD_STREAMING -> Outside the bus via 4G/5G mobile data or home Wi-Fi (Cloudflare CDN)
 
+export const getConfiguredEdgeIp = () => {
+  if (typeof window === 'undefined') return '192.168.1.2';
+  const stored = (localStorage.getItem('niox_edge_ip') || '').trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
+  if (stored) return stored;
+  if (window.NioxEdgeNetwork && typeof window.NioxEdgeNetwork.getEdgeIp === 'function') {
+    try {
+      const nativeIp = String(window.NioxEdgeNetwork.getEdgeIp() || '').trim();
+      if (nativeIp) return nativeIp;
+    } catch {}
+  }
+  return '192.168.1.2';
+};
+
+export const setConfiguredEdgeIp = (ip) => {
+  const clean = String(ip || '').trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
+  if (typeof window !== 'undefined' && clean) {
+    localStorage.setItem('niox_edge_ip', clean);
+    if (window.NioxEdgeNetwork && typeof window.NioxEdgeNetwork.setEdgeIp === 'function') {
+      try {
+        window.NioxEdgeNetwork.setEdgeIp(clean);
+      } catch {}
+    }
+    checkEdgeConnectivity();
+  }
+  return clean;
+};
+
 export const isLocalEdgeOrigin = () => {
   if (typeof window === 'undefined') return false;
   const host = window.location.hostname.toLowerCase();
   const port = window.location.port;
+  const configuredIp = getConfiguredEdgeIp().toLowerCase();
   return (
     host === '192.168.1.2' ||
+    host === configuredIp ||
     host === '192.168.4.1' ||
     host.endsWith('.lan') ||
     host.endsWith('.local') ||
@@ -58,15 +87,17 @@ export const checkEdgeConnectivity = async () => {
     return false;
   }
 
-  const isLocalEdgeHost = host === '192.168.1.2' || host === '192.168.4.1' || host.endsWith('.lan') || host.endsWith('.local');
+  const configuredEdgeIp = getConfiguredEdgeIp();
+  const isLocalEdgeHost = host === '192.168.1.2' || host === configuredEdgeIp || host === '192.168.4.1' || host.endsWith('.lan') || host.endsWith('.local');
   const isHttpsBrowser = !isNative && protocol === 'https:';
   const candidateEdgeEndpoints = [
     ...(isLocalEdgeHost ? [`${window.location.origin}/api/v1/ping`] : []),
     ...(isHttpsBrowser
-      ? ['https://nioxplay.lan/api/v1/ping', 'https://192.168.1.2/api/v1/ping']
+      ? ['https://nioxplay.lan/api/v1/ping', `https://${configuredEdgeIp}/api/v1/ping`]
       : [
+          `http://${configuredEdgeIp}/api/v1/ping`,
           'http://192.168.1.2/api/v1/ping',
-          'http://192.168.1.2:3000/api/v1/ping',
+          `http://${configuredEdgeIp}:3000/api/v1/ping`,
           'http://nioxplay.lan/api/v1/ping',
           'http://nioxplay.local/api/v1/ping',
           'http://192.168.4.1/api/v1/ping'

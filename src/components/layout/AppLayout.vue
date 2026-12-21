@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import Navbar from '@/components/layout/Navbar.vue'
 import Footer from '@/components/layout/Footer.vue'
 import Toast from '@/components/ui/Toast.vue'
+import TravelWifiModal from '@/components/modals/TravelWifiModal.vue'
 
 const route = useRoute()
 
@@ -23,6 +24,7 @@ const hideNavbar = computed(() => {
     </div>
 
     <Toast />
+    <TravelWifiModal />
 
     <Navbar v-if="!hideNavbar" />
     <main class="relative z-10">

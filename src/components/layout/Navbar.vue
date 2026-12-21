@@ -53,6 +53,11 @@ const closeSidebar = () => {
   document.body.style.overflow = ''
 }
 
+const openTravelWifiModal = () => {
+  closeSidebar()
+  window.dispatchEvent(new CustomEvent('open-travel-wifi-modal', { detail: { step: 'scanner' } }))
+}
+
 const triggerProbe = async () => {
   isProbing.value = true
   await checkEdgeConnectivity()
@@ -157,7 +162,16 @@ onUnmounted(() => {
         <span class="text-[11px] font-extrabold tracking-wide">{{ isAuthenticated ? `${walletAmount} Coins` : 'Wallet' }}</span>
       </router-link>
 
-      <!-- Connectivity Edge Badge -->
+      <!-- Connectivity Edge Badge + Bus QR Trigger -->
+      <button 
+        @click="openTravelWifiModal"
+        class="p-2 rounded-xl bg-blue-600/15 hover:bg-blue-600/25 border border-blue-500/30 text-blue-300 active:scale-95 transition-all"
+        title="Scan Bus Wi-Fi QR"
+        aria-label="Scan Bus Wi-Fi QR"
+      >
+        <QrCode class="w-4 h-4" />
+      </button>
+
       <button 
         @click="triggerProbe" 
         :class="[
@@ -636,6 +650,16 @@ onUnmounted(() => {
           <span class="font-extrabold text-[14px] text-purple-300">NIOX Ads</span>
           <ExternalLink class="w-3.5 h-3.5 text-purple-400 mr-2" />
         </div>
+      </button>
+
+      <!-- 8b. Bus Wi-Fi QR Scanner -->
+      <button
+        @click="openTravelWifiModal"
+        class="flex items-center w-full p-3 rounded-xl transition-all duration-300 relative group/link text-cyan-400/90 hover:text-cyan-200 hover:bg-white/5 text-left cursor-pointer"
+        title="Scan Bus EAP Wi-Fi QR"
+      >
+        <div class="w-8 flex justify-center items-center flex-shrink-0"><QrCode class="w-5 h-5 text-cyan-400" /></div>
+        <span class="font-bold text-[14px] opacity-0 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap ml-3 text-cyan-300">Bus Wi-Fi QR</span>
       </button>
 
       <!-- 9. MySpace -->
