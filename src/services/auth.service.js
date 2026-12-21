@@ -14,7 +14,7 @@ export default {
         action,
         channel: 'sms',
         app_name: 'NioxPlay'
-      });
+      }, { skipNetworkToast: true });
       return {
         Niox_Play_App: [{
           msg: res.data?.message || `SMS OTP dispatched to +91 ${cleanPhone}.`,
@@ -56,7 +56,7 @@ export default {
         mobile: cleanPhone,
         otp: String(otp),
         action: 'login'
-      });
+      }, { skipNetworkToast: true });
       const payload = res.data?.data || res.data;
       if (res.data?.success && payload?.token) {
         return {
@@ -117,11 +117,11 @@ export default {
       );
       const nioxApiUrl = isLocal ? 'https://nioxapi.test/api/v1' : 'https://master-api.nioxon.cloud/api/v1';
 
-      await axios.post(`${nioxApiUrl}/passenger/auth/delete-account`, payload, { timeout: 8000 });
+      await axios.post(`${nioxApiUrl}/passenger/auth/delete-account`, payload, { timeout: 8000, skipNetworkToast: true });
     } catch (err) {
       console.warn('nioxapi passenger delete-account fallback:', err?.response?.data || err?.message);
       try {
-        await axios.post('https://master-api.nioxon.cloud/api/v1/passenger/auth/delete-account', payload, { timeout: 8000 });
+        await axios.post('https://master-api.nioxon.cloud/api/v1/passenger/auth/delete-account', payload, { timeout: 8000, skipNetworkToast: true });
       } catch (cloudErr) {
         console.warn('Master Cloud passenger delete-account error:', cloudErr?.response?.data || cloudErr?.message);
       }

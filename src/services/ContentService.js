@@ -1,8 +1,11 @@
 import axios from 'axios';
-import { postNioxData, getNetworkContext } from '@/store/api';
+import { postNioxData, getNetworkContext, isLocalEdgeOrigin } from '@/store/api';
 
 const getMasterApiBase = () => {
   if (typeof window !== 'undefined') {
+    if (isLocalEdgeOrigin()) {
+      return `${window.location.origin}/api/v1`;
+    }
     const host = window.location.hostname.toLowerCase();
     if (host.includes('nioxplay.com') || host.includes('nioxon.cloud') || host.includes('nioxon.ink')) {
       return 'https://master-api.nioxon.cloud/api/v1';
@@ -85,14 +88,16 @@ export default {
       platform: netContext.is_local_bus ? 'bus_local_server' : 'web',
     };
 
-    try {
-      const masterUrl = `${getMasterApiBase()}/content/view`;
-      axios.post(masterUrl, enrichedPayload).catch((err) => {
-        console.warn('Master stream view tracking buffered:', err?.message);
-      });
-    } catch (e) {}
+    if (!netContext.is_local_bus && !isLocalEdgeOrigin()) {
+      try {
+        const masterUrl = `${getMasterApiBase()}/content/view`;
+        axios.post(masterUrl, enrichedPayload, { skipNetworkToast: true }).catch((err) => {
+          console.warn('Master stream view tracking buffered:', err?.message);
+        });
+      } catch (e) {}
+    }
 
-    // Fallback to local/OTT endpoint
+    // Record on active OTT endpoint (local in-bus server or cloud OTT API)
     return postNioxData('/content/view', enrichedPayload).catch(() => {});
   }
 };

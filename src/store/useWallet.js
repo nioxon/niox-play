@@ -1,7 +1,7 @@
 import { ref, computed } from 'vue';
 import axios from 'axios';
 import { useAuth } from './useAuth';
-import { connectionState } from './api';
+import { connectionState, isLocalEdgeOrigin } from './api';
 
 const nioxCoinBalance = ref(0);
 const streakDay = ref(1);
@@ -63,6 +63,9 @@ export function useWallet() {
     const phone = user.value?.phone || user.value?.mobile || '';
 
     if (!token && !phone) return;
+    if (connectionState.isLocalBus || isLocalEdgeOrigin()) {
+      return;
+    }
 
     isLoading.value = true;
     try {
@@ -72,7 +75,8 @@ export function useWallet() {
 
       const res = await axios.get('https://master-api.nioxon.cloud/api/v1/passenger/auth/wallet', {
         params: phone ? { phone, mobile: phone } : {},
-        headers
+        headers,
+        skipNetworkToast: true
       });
       if (res.data?.success && res.data?.data) {
         const d = res.data.data;
@@ -99,7 +103,9 @@ export function useWallet() {
     const token = user.value?.token;
     const phone = user.value?.phone || user.value?.mobile || '';
 
-    if (token || phone) {
+    const onLocalBus = connectionState.isLocalBus || isLocalEdgeOrigin();
+
+    if ((token || phone) && !onLocalBus) {
       try {
         const headers = {};
         if (token) headers['Authorization'] = `Bearer ${token}`;
@@ -109,7 +115,8 @@ export function useWallet() {
           phone,
           mobile: phone
         }, {
-          headers
+          headers,
+          skipNetworkToast: true
         });
         if (res.data?.success) {
           nioxCoinBalance.value = res.data.data.new_balance;
@@ -194,8 +201,8 @@ export function useWallet() {
     const token = user.value?.token;
     const phone = user.value?.phone || user.value?.mobile || '';
 
-    // Check if we are online / in cloud mode
-    if (connectionState.mode === 'LOCAL_BUS_EDGE' && !navigator.onLine) {
+    // Check if we are on local bus offline mode
+    if (connectionState.mode === 'LOCAL_BUS_EDGE' || connectionState.isLocalBus || isLocalEdgeOrigin()) {
       console.log('[WalletSync] In offline bus mode, buffering transactions.');
       return;
     }
@@ -212,7 +219,8 @@ export function useWallet() {
         phone,
         mobile: phone
       }, {
-        headers
+        headers,
+        skipNetworkToast: true
       });
 
       if (res.data?.success) {

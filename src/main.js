@@ -5,6 +5,7 @@ import router from './routes/index'
 import axios from 'axios'
 import { useToast } from '@/store/useToast'
 import { initCapacitorApp } from '@/services/CapacitorService'
+import { isLocalEdgeOrigin } from '@/store/api'
 import SkeletonImage from '@/components/ui/SkeletonImage.vue'
 import GridSkeleton from '@/components/ui/GridSkeleton.vue'
 import DetailsSkeleton from '@/components/ui/DetailsSkeleton.vue'
@@ -24,13 +25,18 @@ axios.interceptors.response.use(
   response => response,
   error => {
     const { showToast } = useToast()
-    
+    const reqUrl = String(error.config?.url || '')
+    const isSuppressedCloudCall = Boolean(error.config?.skipNetworkToast) || (
+      isLocalEdgeOrigin() &&
+      (reqUrl.includes('master-api.nioxon.cloud') || reqUrl.includes('nioxplay.nioxon.cloud'))
+    )
+
     if (!error.response) {
-      // Only show error if it's a real network error, ignore aborted ad requests
-      if (error.code !== 'ECONNABORTED') {
+      // Only show error if it's a real network error, ignore aborted ad requests and background cloud calls on bus LAN
+      if (error.code !== 'ECONNABORTED' && !isSuppressedCloudCall) {
         showToast('Network Error: Please check your internet connection.', 'error')
       }
-    } else if (error.response.status >= 500) {
+    } else if (error.response.status >= 500 && !isSuppressedCloudCall) {
       showToast('Server Error: We are currently experiencing issues.', 'error')
     }
     

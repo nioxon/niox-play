@@ -5,12 +5,29 @@ import { useToast } from './useToast';
 // Mode 1: LOCAL_BUS_EDGE -> In-Bus Wi-Fi hardware box (100% Free Zero-Data Streaming)
 // Mode 2: CLOUD_STREAMING -> Outside the bus via 4G/5G mobile data or home Wi-Fi (Cloudflare CDN)
 
+export const isLocalEdgeOrigin = () => {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname.toLowerCase();
+  const port = window.location.port;
+  return (
+    host === '192.168.1.2' ||
+    host === '192.168.4.1' ||
+    host.endsWith('.lan') ||
+    host.endsWith('.local') ||
+    port === '8080' ||
+    port === '8000' ||
+    port === '3000'
+  );
+};
+
+const _initialLocalOrigin = isLocalEdgeOrigin() && typeof window !== 'undefined' ? window.location.origin : null;
+
 export const connectionState = {
-  mode: 'CLOUD_STREAMING', // 'LOCAL_BUS_EDGE' | 'CLOUD_STREAMING' | 'OFFLINE_STANDALONE'
-  isLocalBus: false,
-  apiBase: 'https://nioxplay.nioxon.cloud/api/v1',
-  mediaBase: 'https://cdn.nioxplay.com',
-  badge: '☁️ Cloud Streaming',
+  mode: _initialLocalOrigin ? 'LOCAL_BUS_EDGE' : 'CLOUD_STREAMING', // 'LOCAL_BUS_EDGE' | 'CLOUD_STREAMING' | 'OFFLINE_STANDALONE'
+  isLocalBus: Boolean(_initialLocalOrigin),
+  apiBase: _initialLocalOrigin ? `${_initialLocalOrigin}/api/v1` : 'https://nioxplay.nioxon.cloud/api/v1',
+  mediaBase: _initialLocalOrigin || 'https://cdn.nioxplay.com',
+  badge: _initialLocalOrigin ? '⚡ Onboard Bus Wi-Fi (Zero Mobile Data)' : '☁️ Cloud Streaming',
   lastProbedAt: null
 };
 
@@ -105,7 +122,7 @@ if (typeof window !== 'undefined') {
  * Strictly returns true ONLY when pinging candidate local IP/URL succeeds
  */
 export const isLocalBusConnected = () => {
-  return Boolean(connectionState.isLocalBus && connectionState.mode === 'LOCAL_BUS_EDGE');
+  return Boolean((connectionState.isLocalBus && connectionState.mode === 'LOCAL_BUS_EDGE') || isLocalEdgeOrigin());
 };
 
 /**
