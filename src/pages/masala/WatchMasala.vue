@@ -354,7 +354,7 @@ const handleKeydown = (e) => {
 
   if (e.key === 'ArrowDown') nextShort()
   if (e.key === 'ArrowUp') prevShort()
-  if (e.key === ' ') {
+  if (e.key === ' ' || e.key === 'MediaPlayPause' || (e.key === 'Enter' && !['BUTTON', 'A', 'INPUT'].includes(e.target?.tagName))) {
     e.preventDefault()
     togglePlay()
   }

@@ -479,8 +479,15 @@ const handleKeydown = (e) => {
   switch(e.key.toLowerCase()) {
     case ' ':
     case 'k':
+    case 'mediaplaypause':
       e.preventDefault()
       togglePlay()
+      break
+    case 'enter':
+      if (!['BUTTON', 'A', 'SELECT'].includes(e.target?.tagName)) {
+        e.preventDefault()
+        togglePlay()
+      }
       break
     case 'arrowright':
       skip(10)

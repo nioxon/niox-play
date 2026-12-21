@@ -328,9 +328,23 @@ const copyPassword = async () => {
   } catch {}
 };
 
+const isTvOrNoCamera = () => {
+  try {
+    const bridge = typeof window !== 'undefined' ? window.NioxEdgeNetwork : null;
+    if (bridge?.isAndroidTv?.()) return true;
+    if (bridge && typeof bridge.hasCameraHardware === 'function' && !bridge.hasCameraHardware()) return true;
+  } catch {}
+  return /\b(AndroidTV|GoogleTV|SMART-TV|SmartTV|AFT[A-Z0-9]+|MIBOX|BRAVIA|SHIELD)\b/i.test(navigator.userAgent || '');
+};
+
 const goToScanner = () => {
   step.value = 'scanner';
   connectResult.value = null;
+  if (isTvOrNoCamera()) {
+    showAdvance.value = true;
+    scanStatus.value = 'TV Mode: Enter Bus Server IP (default 192.168.1.2) or connect via TV Wi-Fi settings.';
+    return;
+  }
   startQrScanner();
 };
 
@@ -342,7 +356,12 @@ const openFromAnywhere = (ev) => {
   step.value = startStep;
   isOpen.value = true;
   if (startStep === 'scanner') {
-    setTimeout(() => startQrScanner(), 80);
+    if (isTvOrNoCamera()) {
+      showAdvance.value = true;
+      scanStatus.value = 'TV Mode: Enter Bus Server IP (default 192.168.1.2) or connect via TV Wi-Fi settings.';
+    } else {
+      setTimeout(() => startQrScanner(), 80);
+    }
   }
 };
 

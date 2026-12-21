@@ -139,3 +139,19 @@ html, body {
   transition: opacity 0.45s cubic-bezier(0.4, 0, 0.2, 1), transform 0.45s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+/* ==========================================================================
+   ANDROID TV / D-PAD REMOTE FOCUS SYSTEM
+   ========================================================================== */
+
+.tv-mode :is(a, button, input, select, textarea, [tabindex="0"]):focus,
+.tv-mode :is(a, button, input, select, textarea, [tabindex="0"]):focus-visible {
+  outline: 3px solid #ffffff !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px rgba(59, 130, 246, 0.45), 0 18px 40px rgba(0, 0, 0, 0.85);
+}
+
+.tv-mode button:focus,
+.tv-mode a:focus {
+  transform: translateZ(0) scale(1.04);
+}
+

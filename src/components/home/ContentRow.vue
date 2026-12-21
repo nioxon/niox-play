@@ -178,16 +178,21 @@ const handleScroll = () => {
       <div 
         v-for="(item, index) in displayItems" 
         :key="item._uid" 
+        tabindex="0"
+        role="button"
+        :aria-label="item.title || 'Open title'"
         @click="handleItemClick(item)"
+        @keydown.enter.prevent="handleItemClick(item)"
+        @keydown.space.prevent="handleItemClick(item)"
         :class="[
-          'flex-none relative snap-center md:snap-align-none cursor-pointer transform transition-all duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] group/card hover:z-[60]',
+          'flex-none relative snap-center md:snap-align-none cursor-pointer transform transition-all duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] group/card hover:z-[60] focus:z-[60] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white',
           isTop10 
-            ? 'w-32 md:w-48 lg:w-56 xl:w-64 h-32 md:h-48 lg:h-56 xl:h-64 mt-4 md:mt-6 lg:mt-8 flex items-end justify-end hover:-translate-y-2' 
+            ? 'w-32 md:w-48 lg:w-56 xl:w-64 h-32 md:h-48 lg:h-56 xl:h-64 mt-4 md:mt-6 lg:mt-8 flex items-end justify-end hover:-translate-y-2 focus:-translate-y-2' 
             : isContinueWatching
-              ? 'w-60 md:w-72 lg:w-80 aspect-video rounded-xl overflow-hidden hover:scale-[1.15] hover:shadow-[0_30px_60px_rgba(0,0,0,0.9)] bg-[#1a1c23] border border-white/5'
+              ? 'w-60 md:w-72 lg:w-80 aspect-video rounded-xl overflow-hidden hover:scale-[1.15] focus:scale-[1.08] hover:shadow-[0_30px_60px_rgba(0,0,0,0.9)] bg-[#1a1c23] border border-white/5'
               : (item.type === 'language' || item.type === 'genre')
-                ? 'w-40 md:w-48 lg:w-56 aspect-video rounded-xl overflow-hidden hover:scale-[1.05] hover:shadow-[0_20px_40px_rgba(0,0,0,0.6)] bg-gradient-to-br from-blue-900/20 to-purple-900/20 border border-white/10'
-                : 'w-32 md:w-40 lg:w-48 xl:w-52 aspect-[2/3] rounded-xl overflow-hidden hover:scale-[1.15] hover:shadow-[0_30px_60px_rgba(0,0,0,0.9)] bg-[#1a1c23] border border-white/5'
+                ? 'w-40 md:w-48 lg:w-56 aspect-video rounded-xl overflow-hidden hover:scale-[1.05] focus:scale-[1.05] hover:shadow-[0_20px_40px_rgba(0,0,0,0.6)] bg-gradient-to-br from-blue-900/20 to-purple-900/20 border border-white/10'
+                : 'w-32 md:w-40 lg:w-48 xl:w-52 aspect-[2/3] rounded-xl overflow-hidden hover:scale-[1.15] focus:scale-[1.08] hover:shadow-[0_30px_60px_rgba(0,0,0,0.9)] bg-[#1a1c23] border border-white/5'
         ]"
       >
         <!-- Top 10 Number Text -->
@@ -240,9 +245,9 @@ const handleScroll = () => {
             </div>
           </template>
 
-          <!-- Hotstar-Style Details Panel (Visible on Hover) -->
-          <div v-if="item.type !== 'language' && item.type !== 'genre'" class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0f1014] via-[#0f1014]/95 to-transparent pt-12 pb-3 px-3 md:px-4 opacity-0 group-hover/card:opacity-100 transition-opacity duration-300 flex flex-col justify-end z-20 pointer-events-none group-hover/card:pointer-events-auto">
-            <div class="translate-y-4 group-hover/card:translate-y-0 transition-transform duration-300 ease-out">
+          <!-- Hotstar-Style Details Panel (Visible on Hover / TV Focus) -->
+          <div v-if="item.type !== 'language' && item.type !== 'genre'" class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0f1014] via-[#0f1014]/95 to-transparent pt-12 pb-3 px-3 md:px-4 opacity-0 group-hover/card:opacity-100 group-focus-within/card:opacity-100 transition-opacity duration-300 flex flex-col justify-end z-20 pointer-events-none group-hover/card:pointer-events-auto group-focus-within/card:pointer-events-auto">
+            <div class="translate-y-4 group-hover/card:translate-y-0 group-focus-within/card:translate-y-0 transition-transform duration-300 ease-out">
               <!-- Action Buttons -->
               <div class="flex items-center space-x-2 md:space-x-3 mb-2 md:mb-3 w-full">
                 <button v-if="isTop10" @click.stop="router.push(getWatchRoute(item))" class="flex-none flex items-center justify-center bg-white text-black hover:bg-gray-200 rounded-full w-7 h-7 md:w-9 md:h-9 hover:scale-110 hover:shadow-[0_0_15px_rgba(255,255,255,0.4)] transition-all duration-300">

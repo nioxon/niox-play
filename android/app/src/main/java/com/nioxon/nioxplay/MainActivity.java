@@ -1,10 +1,12 @@
 package com.nioxon.nioxplay;
 
 import android.Manifest;
+import android.app.UiModeManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -233,6 +235,18 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public boolean isBoundToEdgeWifi() {
             return boundEdgeNetwork != null;
+        }
+
+        @JavascriptInterface
+        public boolean isAndroidTv() {
+            UiModeManager uiModeManager = (UiModeManager) getSystemService(Context.UI_MODE_SERVICE);
+            return uiModeManager != null
+                    && uiModeManager.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
+        }
+
+        @JavascriptInterface
+        public boolean hasCameraHardware() {
+            return getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY);
         }
 
         @JavascriptInterface

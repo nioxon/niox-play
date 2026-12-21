@@ -5,6 +5,7 @@ import router from './routes/index'
 import axios from 'axios'
 import { useToast } from '@/store/useToast'
 import { initCapacitorApp } from '@/services/CapacitorService'
+import { initTvNavigation } from '@/utils/tvNavigation'
 import { isLocalEdgeOrigin } from '@/store/api'
 import SkeletonImage from '@/components/ui/SkeletonImage.vue'
 import GridSkeleton from '@/components/ui/GridSkeleton.vue'
@@ -49,3 +50,4 @@ app.mount('#app')
 
 // Initialize Capacitor Mobile Platform & Hardware Handlers
 initCapacitorApp(router)
+initTvNavigation(router)
