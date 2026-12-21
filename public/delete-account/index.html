@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Delete Account — NioxPlay</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #090a0f;
+      color: #f1f5f9;
+      line-height: 1.6;
+      padding: 24px 16px;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; }
+    .card {
+      background: #10131e;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 16px;
+      padding: 28px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(239,68,68,0.15);
+      color: #fca5a5;
+      border: 1px solid rgba(239,68,68,0.35);
+      margin-bottom: 10px;
+    }
+    h1 { margin: 0 0 8px; font-size: 26px; }
+    h2 { margin: 18px 0 8px; font-size: 15px; color: #93c5fd; }
+    p, li { color: #cbd5e1; font-size: 14px; }
+    ul { padding-left: 18px; }
+    .box {
+      margin-top: 18px;
+      padding: 18px;
+      background: #080b12;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px;
+    }
+    label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+    input[type="tel"], input[type="text"] {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.15);
+      background: #111726;
+      color: #fff;
+      font-size: 14px;
+      margin-bottom: 12px;
+    }
+    button {
+      background: #dc2626;
+      color: #fff;
+      border: 0;
+      border-radius: 10px;
+      padding: 11px 18px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .msg { font-size: 13px; margin-top: 10px; }
+    .ok { color: #6ee7b7; }
+    .err { color: #fca5a5; }
+    a { color: #60a5fa; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="badge">NioxPlay Account &amp; Data Deletion</div>
+      <h1>Delete Your NioxPlay Account</h1>
+      <p>Official account deletion page for <strong>NioxPlay</strong> (<code>com.nioxon.nioxplay</code>) operated by <strong>NIOX Play Technologies Pvt Ltd</strong>.</p>
+
+      <h2>Option 1: Delete Directly Inside the NioxPlay App</h2>
+      <ul>
+        <li>Open the <strong>NioxPlay</strong> app and sign in.</li>
+        <li>Go to <strong>My Space</strong> → scroll to <strong>Danger Zone</strong> → tap <strong>Delete Account</strong>.</li>
+        <li>Confirm with your SMS OTP to permanently erase your account.</li>
+      </ul>
+
+      <h2>Option 2: Request Deletion Online (No App Required)</h2>
+      <div class="box">
+        <div id="step1">
+          <label for="phone">Registered 10-Digit Mobile Number (+91)</label>
+          <input id="phone" type="tel" maxlength="10" placeholder="Enter 10-digit mobile number" />
+          <label style="font-weight:400;">
+            <input id="confirmCheck" type="checkbox" /> I confirm permanent deletion of my NioxPlay account, watchlist, and NioxCoins balance.
+          </label>
+          <button id="sendBtn" type="button">Send Deletion OTP</button>
+        </div>
+        <div id="step2" style="display:none;">
+          <label for="otp">Enter SMS Verification OTP</label>
+          <input id="otp" type="text" maxlength="8" placeholder="Enter OTP" />
+          <button id="delBtn" type="button">Permanently Delete Account</button>
+        </div>
+        <div id="status" class="msg"></div>
+      </div>
+
+      <h2>Data Deleted &amp; Retention Policy</h2>
+      <ul>
+        <li><strong>Deleted immediately:</strong> Profile details (name, mobile number, email, avatar), watchlist, watch history, device sessions, and NioxCoins reward balance.</li>
+        <li><strong>Retained where legally required:</strong> Anonymized billing/tax or anti-fraud audit logs may be retained up to 90 days before automatic purge.</li>
+      </ul>
+      <p>Support contact: <a href="mailto:support@nioxplay.com">support@nioxplay.com</a> &bull; <a href="/">Back to NioxPlay</a></p>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var apiBase = 'https://master-api.nioxon.cloud/api/v1';
+      var phoneEl = document.getElementById('phone');
+      var otpEl = document.getElementById('otp');
+      var chk = document.getElementById('confirmCheck');
+      var statusEl = document.getElementById('status');
+      var step1 = document.getElementById('step1');
+      var step2 = document.getElementById('step2');
+      var sendBtn = document.getElementById('sendBtn');
+      var delBtn = document.getElementById('delBtn');
+
+      function setMsg(text, ok) {
+        statusEl.textContent = text;
+        statusEl.className = 'msg ' + (ok ? 'ok' : 'err');
+      }
+
+      sendBtn.addEventListener('click', function () {
+        var digits = String(phoneEl.value || '').replace(/[^0-9]/g, '').slice(-10);
+        if (digits.length !== 10) return setMsg('Enter a valid 10-digit mobile number.', false);
+        if (!chk.checked) return setMsg('Please check the confirmation box first.', false);
+        sendBtn.disabled = true;
+        fetch(apiBase + '/passenger/auth/send-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({ mobile: digits, action: 'delete_account', channel: 'sms', app_name: 'NioxPlay' })
+        })
+          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            if (!res.ok) throw new Error(res.d.message || 'Failed to send OTP.');
+            step1.style.display = 'none';
+            step2.style.display = 'block';
+            setMsg('Verification OTP sent to +91 ' + digits + '.', true);
+          })
+          .catch(function (e) { setMsg(e.message || 'Unable to send OTP.', false); })
+          .finally(function () { sendBtn.disabled = false; });
+      });
+
+      delBtn.addEventListener('click', function () {
+        var digits = String(phoneEl.value || '').replace(/[^0-9]/g, '').slice(-10);
+        var code = String(otpEl.value || '').trim();
+        if (code.length < 4) return setMsg('Enter the OTP sent to your phone.', false);
+        delBtn.disabled = true;
+        fetch(apiBase + '/passenger/auth/delete-account', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({ mobile: digits, phone: digits, otp: code })
+        })
+          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            if (!res.ok) throw new Error(res.d.message || 'Verification failed.');
+            step2.style.display = 'none';
+            setMsg('Your NioxPlay account and personal data have been permanently deleted.', true);
+          })
+          .catch(function (e) { setMsg(e.message || 'Failed to delete account.', false); })
+          .finally(function () { delBtn.disabled = false; });
+      });
+    })();
+  </script>
+</body>
+</html>

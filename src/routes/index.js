@@ -17,6 +17,7 @@ import Signup from '@/pages/auth/Signup.vue'
 import Watchlist from '@/pages/Watchlist.vue'
 import Wallet from '@/pages/Wallet.vue'
 import CmsPageDetail from '@/pages/cms/CmsPageDetail.vue'
+import DeleteAccount from '@/pages/DeleteAccount.vue'
 import { useAuth } from '@/store/useAuth'
 import { getMasterApiBase, openEcosystemApp } from '@/utils/ecosystem'
 
@@ -48,6 +49,8 @@ const routes = [
   { path: '/travel/food', component: Home, meta: { redirectTakeBusPath: '/food-halts' } },
 
   // 📄 Dynamic CMS & Legal Policies Engine (Connected to Database & Admin API)
+  { path: '/delete-account', component: DeleteAccount },
+  { path: '/account-deletion', component: DeleteAccount },
   { path: '/page/:slug', component: CmsPageDetail },
   { path: '/pages/:slug', component: CmsPageDetail },
   { path: '/about-us', component: CmsPageDetail },

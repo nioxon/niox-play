@@ -156,6 +156,12 @@ onMounted(fetchPages)
                 <span>{{ item.title }}</span>
               </router-link>
             </li>
+            <li>
+              <router-link to="/delete-account" class="hover:text-red-300 text-red-400/90 transition flex items-center gap-1 group">
+                <ChevronRight class="w-2.5 h-2.5 text-red-500/70 group-hover:text-red-400 group-hover:translate-x-0.5 transition-transform" />
+                <span>Delete Account</span>
+              </router-link>
+            </li>
           </ul>
         </div>
 
