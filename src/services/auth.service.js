@@ -38,19 +38,8 @@ export default {
   async login(phone, otp) {
     const cleanPhone = String(phone).replace(/[^0-9]/g, '').slice(-10);
     const masterBase = getMasterApiBase();
-    
-    // 1. Primary OTT API /login
-    try {
-      const ottRes = await postNioxData('/login', { phone: cleanPhone, otp: String(otp) });
-      const item = Array.isArray(ottRes?.Niox_Play_App) ? ottRes.Niox_Play_App[0] : (ottRes?.Niox_Play_App || ottRes);
-      if (item && item.success === '1') {
-        return ottRes;
-      }
-    } catch (err) {
-      console.warn('OTT API /login failed, attempting master API verify-otp:', err);
-    }
 
-    // 2. Direct Fallback to Master API Passenger SMS Verify OTP
+    // 1. Primary: Master API Passenger Verify OTP (authoritative users DB + is_new_user flag)
     try {
       const res = await axios.post(`${masterBase}/passenger/auth/verify-otp`, {
         mobile: cleanPhone,
@@ -65,19 +54,36 @@ export default {
             msg: 'Login successfully...',
             token: payload.token,
             user_id: payload.user?.id || 1,
-            name: payload.user?.name || `Passenger_${cleanPhone.slice(-4)}`,
+            name: payload.user?.name || `Passenger ${cleanPhone.slice(-4)}`,
             email: payload.user?.email || `${cleanPhone}@nioxplay.com`,
-            phone: cleanPhone,
-            ...payload
+            phone: payload.user?.mobile || cleanPhone,
+            gender: payload.user?.gender || 'unspecified',
+            watching_profile: payload.user?.watching_profile || 'Personal',
+            user: payload.user,
+            is_new_user: Boolean(payload.is_new_user)
           }]
         };
       }
     } catch (err) {
-      console.warn('Master API verify-otp failed:', err);
+      // Invalid / expired OTP from Master API: return error directly instead of bypassing OTP check
+      if (err?.response && err.response.status >= 400 && err.response.status < 500) {
+        return {
+          Niox_Play_App: [{
+            success: '0',
+            msg: err.response.data?.message || err.response.data?.msg || 'Invalid or expired OTP code.'
+          }]
+        };
+      }
+      console.warn('Master API verify-otp unreachable, trying local OTT API fallback:', err);
     }
 
-    // Default fallback
-    return postNioxData('/login', { phone: cleanPhone, otp: String(otp) });
+    // 2. Offline / Local OTT API Fallback (/login)
+    const ottRes = await postNioxData('/login', { phone: cleanPhone, otp: String(otp) });
+    const item = Array.isArray(ottRes?.Niox_Play_App) ? ottRes.Niox_Play_App[0] : (ottRes?.Niox_Play_App || ottRes);
+    if (item && typeof item === 'object' && item.is_new_user === undefined) {
+      item.is_new_user = false;
+    }
+    return ottRes;
   },
   async signup(name, phone, email) {
     const cleanPhone = String(phone).replace(/[^0-9]/g, '').slice(-10);

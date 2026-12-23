@@ -152,14 +152,17 @@ const handleLogin = async () => {
       ...userData
     }
 
-    // Check if user is first-time / new user or has placeholder name
-    const isNew = Boolean(userData.is_new_user) || 
-      !userData.name || 
-      userData.name.startsWith('Passenger_') || 
-      userData.name.startsWith('User_')
+    // Only ask Name & Gender if the mobile number did not already exist in DB
+    const isNew = userData.is_new_user === true || userData.is_new_user === 1 || userData.is_new_user === '1'
 
     if (isNew) {
-      userName.value = (userData.name && !userData.name.startsWith('User_') && !userData.name.startsWith('Passenger_')) ? userData.name : ''
+      const existingName = (userData.name || '').trim()
+      userName.value = (
+        existingName &&
+        !existingName.startsWith('User_') &&
+        !existingName.startsWith('Passenger_') &&
+        !existingName.startsWith('Passenger ')
+      ) ? existingName : ''
       step.value = 3
       return
     }
@@ -191,7 +194,8 @@ const handleProfileComplete = async () => {
     const user = authenticatedUserData.value || {}
     const token = user.token
 
-    // Update profile on master cloud API
+    // Update profile on master cloud API (or local OTT profile fallback)
+    let masterUpdated = false
     if (token) {
       try {
         await axios.post(`${getMasterApiBase()}/passenger/auth/update-profile`, {
@@ -201,8 +205,20 @@ const handleProfileComplete = async () => {
         }, {
           headers: { Authorization: `Bearer ${token}` }
         })
+        masterUpdated = true
       } catch (err) {
         console.warn('Master profile update warning:', err)
+      }
+    }
+    if (!masterUpdated && user.user_id) {
+      try {
+        await AuthService.updateProfile(user.user_id, {
+          name: userName.value.trim(),
+          phone: user.phone || phone.value,
+          email: user.email || ''
+        })
+      } catch (err) {
+        console.warn('Local OTT profile update warning:', err)
       }
     }
 
