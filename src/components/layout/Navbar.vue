@@ -293,7 +293,7 @@ onUnmounted(() => {
             class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-extrabold text-xs tracking-wider shadow-[0_0_20px_rgba(59,130,246,0.4)] flex items-center justify-center gap-2 active:scale-98 transition-all"
           >
             <LogIn class="w-4 h-4" />
-            <span>Login with WhatsApp OTP</span>
+            <span>Login</span>
           </button>
         </div>
       </div>
