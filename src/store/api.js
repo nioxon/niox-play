@@ -60,92 +60,126 @@ export const connectionState = {
   lastProbedAt: null
 };
 
+let edgeCheckPromise = null;
+
 /**
- * ⚡ Probes candidate local in-bus hardware box endpoints with a fast 1200ms timeout
+ * ⚡ Probes candidate local in-bus hardware box endpoints cleanly (deduplicated)
  */
-export const checkEdgeConnectivity = async () => {
+export const checkEdgeConnectivity = async (force = false) => {
   if (typeof window === 'undefined') return false;
+  if (!force && edgeCheckPromise) return edgeCheckPromise;
 
-  const host = window.location.hostname.toLowerCase();
-  const protocol = window.location.protocol;
-  const isNative = Boolean(
-    (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) ||
-    protocol === 'capacitor:' ||
-    protocol === 'ionic:'
-  );
-  const isCloudHost = host === 'nioxplay.com' || host.endsWith('.nioxplay.com') || host.endsWith('.nioxon.cloud') || host.endsWith('.nioxon.ink');
+  const runProbe = async () => {
+    const wasLocal = connectionState.isLocalBus;
+    const host = window.location.hostname.toLowerCase();
+    const protocol = window.location.protocol;
+    const isNative = Boolean(
+      (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) ||
+      protocol === 'capacitor:' ||
+      protocol === 'ionic:'
+    );
+    const isCloudHost = host === 'nioxplay.com' || host.endsWith('.nioxplay.com') || host.endsWith('.nioxon.cloud') || host.endsWith('.nioxon.ink');
 
-  // Browsers strictly block Mixed Content (HTTPS page probing plain HTTP 192.168.x.x).
-  // Skip LAN HTTP probing on public HTTPS cloud hosts so playback & startup stay error-free.
-  if (!isNative && protocol === 'https:' && isCloudHost) {
+    // Browsers strictly block Mixed Content (HTTPS page probing plain HTTP 192.168.x.x).
+    if (!isNative && protocol === 'https:' && isCloudHost) {
+      connectionState.mode = 'CLOUD_STREAMING';
+      connectionState.isLocalBus = false;
+      connectionState.apiBase = 'https://nioxplay.nioxon.cloud/api/v1';
+      connectionState.mediaBase = 'https://cdn.nioxplay.com';
+      connectionState.badge = '☁️ NioxPlay Cloud';
+      connectionState.lastProbedAt = Date.now();
+      return false;
+    }
+
+    const configuredEdgeIp = getConfiguredEdgeIp();
+    const isLocalEdgeHost = host === '192.168.1.2' || host === configuredEdgeIp || host === '192.168.4.1' || host.endsWith('.lan') || host.endsWith('.local');
+    const isHttpsBrowser = !isNative && protocol === 'https:';
+    const candidateEdgeEndpoints = [
+      ...(isLocalEdgeHost ? [`${window.location.origin}/api/v1/ping`] : []),
+      ...(isHttpsBrowser
+        ? ['https://nioxplay.lan/api/v1/ping', `https://${configuredEdgeIp}/api/v1/ping`]
+        : [
+            `http://${configuredEdgeIp}/api/v1/ping`,
+            'http://192.168.1.2/api/v1/ping',
+            `http://${configuredEdgeIp}:3000/api/v1/ping`,
+            'http://nioxplay.lan/api/v1/ping',
+            'http://nioxplay.local/api/v1/ping',
+            'http://192.168.4.1/api/v1/ping'
+          ])
+    ];
+
+    // Give native Android WifiNetworkCallback a brief moment to bind process to offline Wi-Fi on cold launch
+    if (isNative && window.NioxEdgeNetwork && typeof window.NioxEdgeNetwork.isBoundToEdgeWifi === 'function') {
+      try {
+        if (!window.NioxEdgeNetwork.isBoundToEdgeWifi()) {
+          window.NioxEdgeNetwork.rebindWifi?.();
+          await new Promise((r) => setTimeout(r, 220));
+        }
+      } catch {}
+    }
+
+    for (const endpoint of candidateEdgeEndpoints) {
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), isNative ? 1800 : 1200);
+
+        const res = await fetch(endpoint, {
+          method: 'GET',
+          signal: controller.signal,
+          cache: 'no-store'
+        });
+        clearTimeout(timeoutId);
+
+        const contentType = res.headers.get('content-type') || '';
+        if (res.ok && contentType.includes('application/json')) {
+          const rootOrigin = endpoint.replace(/\/api\/v1\/ping$/, '');
+          connectionState.mode = 'LOCAL_BUS_EDGE';
+          connectionState.isLocalBus = true;
+          connectionState.apiBase = `${rootOrigin}/api/v1`;
+          connectionState.mediaBase = rootOrigin;
+          connectionState.badge = '⚡ Onboard Bus Wi-Fi (Zero Mobile Data)';
+          connectionState.lastProbedAt = Date.now();
+          if (!wasLocal) {
+            window.dispatchEvent(new CustomEvent('niox-edge-status-changed', { detail: { isLocalBus: true, apiBase: connectionState.apiBase } }));
+          }
+          return true;
+        }
+      } catch {
+        // Continue to next probe
+      }
+    }
+
+    // Fallback to Cloud mode
     connectionState.mode = 'CLOUD_STREAMING';
     connectionState.isLocalBus = false;
     connectionState.apiBase = 'https://nioxplay.nioxon.cloud/api/v1';
     connectionState.mediaBase = 'https://cdn.nioxplay.com';
     connectionState.badge = '☁️ NioxPlay Cloud';
     connectionState.lastProbedAt = Date.now();
-    return false;
-  }
-
-  const configuredEdgeIp = getConfiguredEdgeIp();
-  const isLocalEdgeHost = host === '192.168.1.2' || host === configuredEdgeIp || host === '192.168.4.1' || host.endsWith('.lan') || host.endsWith('.local');
-  const isHttpsBrowser = !isNative && protocol === 'https:';
-  const candidateEdgeEndpoints = [
-    ...(isLocalEdgeHost ? [`${window.location.origin}/api/v1/ping`] : []),
-    ...(isHttpsBrowser
-      ? ['https://nioxplay.lan/api/v1/ping', `https://${configuredEdgeIp}/api/v1/ping`]
-      : [
-          `http://${configuredEdgeIp}/api/v1/ping`,
-          'http://192.168.1.2/api/v1/ping',
-          `http://${configuredEdgeIp}:3000/api/v1/ping`,
-          'http://nioxplay.lan/api/v1/ping',
-          'http://nioxplay.local/api/v1/ping',
-          'http://192.168.4.1/api/v1/ping'
-        ])
-  ];
-
-  for (const endpoint of candidateEdgeEndpoints) {
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 1200);
-
-      const res = await fetch(endpoint, {
-        method: 'GET',
-        signal: controller.signal,
-        cache: 'no-store'
-      });
-      clearTimeout(timeoutId);
-
-      const contentType = res.headers.get('content-type') || '';
-      if (res.ok && contentType.includes('application/json')) {
-        const rootOrigin = endpoint.replace(/\/api\/v1\/ping$/, '');
-        connectionState.mode = 'LOCAL_BUS_EDGE';
-        connectionState.isLocalBus = true;
-        connectionState.apiBase = `${rootOrigin}/api/v1`;
-        connectionState.mediaBase = rootOrigin;
-        connectionState.badge = '⚡ Onboard Bus Wi-Fi (Zero Mobile Data)';
-        connectionState.lastProbedAt = Date.now();
-        return true;
-      }
-    } catch {
-      // Continue to next probe
+    if (wasLocal) {
+      window.dispatchEvent(new CustomEvent('niox-edge-status-changed', { detail: { isLocalBus: false, apiBase: connectionState.apiBase } }));
     }
-  }
+    return false;
+  };
 
-  // Fallback to Cloud mode
-  connectionState.mode = 'CLOUD_STREAMING';
-  connectionState.isLocalBus = false;
-  connectionState.apiBase = 'https://nioxplay.nioxon.cloud/api/v1';
-  connectionState.mediaBase = 'https://cdn.nioxplay.com';
-  connectionState.badge = '☁️ NioxPlay Cloud';
-  connectionState.lastProbedAt = Date.now();
-  return false;
+  edgeCheckPromise = runProbe().finally(() => {
+    edgeCheckPromise = null;
+  });
+  return edgeCheckPromise;
 };
 
-// Auto-run discovery on app start & network status changes
+export const ensureEdgeConnectivity = async () => {
+  if (connectionState.lastProbedAt && (Date.now() - connectionState.lastProbedAt) < 15000) {
+    return connectionState.isLocalBus;
+  }
+  return checkEdgeConnectivity();
+};
+
+// Auto-run discovery on app start & network/native bind changes
 if (typeof window !== 'undefined') {
   checkEdgeConnectivity();
-  window.addEventListener('online', () => checkEdgeConnectivity());
+  window.addEventListener('online', () => checkEdgeConnectivity(true));
+  window.addEventListener('niox-edge-bound', () => checkEdgeConnectivity(true));
 }
 
 /**
@@ -298,8 +332,11 @@ const apiClient = axios.create({
   }
 });
 
-// Request Interceptor: Attach Bearer Token automatically & set environment baseURL
-apiClient.interceptors.request.use((config) => {
+// Request Interceptor: Ensure edge discovery ran on startup, then attach Bearer Token & dynamic baseURL
+apiClient.interceptors.request.use(async (config) => {
+  if (connectionState.lastProbedAt === null || edgeCheckPromise) {
+    await ensureEdgeConnectivity().catch(() => false);
+  }
   config.baseURL = getBaseUrl();
   const storedUser = localStorage.getItem('niox_user');
   if (storedUser) {
@@ -311,12 +348,23 @@ apiClient.interceptors.request.use((config) => {
   return config;
 }, (error) => Promise.reject(error));
 
-// Response Interceptor: Handle global errors like 401 Unauthorized
+// Response Interceptor: Auto-failover to Local Bus Server on network error before alerting user
 apiClient.interceptors.response.use((response) => {
   return response;
-}, (error) => {
+}, async (error) => {
   const { showToast } = useToast();
-  
+
+  if (!error.response && error.config && !error.config._edgeRetried) {
+    error.config._edgeRetried = true;
+    const prevBase = error.config.baseURL || getBaseUrl();
+    const ok = await checkEdgeConnectivity(true);
+    const nextBase = getBaseUrl();
+    if (ok || nextBase !== prevBase) {
+      error.config.baseURL = nextBase;
+      return apiClient.request(error.config);
+    }
+  }
+
   if (error.response) {
     if (error.response.status === 401) {
       localStorage.removeItem('niox_user');
@@ -327,7 +375,7 @@ apiClient.interceptors.response.use((response) => {
   } else {
     showToast('Network error, please try again.', 'error');
   }
-  
+
   return Promise.reject(error);
 });
 

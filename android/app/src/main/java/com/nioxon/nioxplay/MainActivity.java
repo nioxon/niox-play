@@ -17,6 +17,7 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.util.Log;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebSettings;
 import android.webkit.WebView;
 
 import androidx.core.app.ActivityCompat;
@@ -51,9 +52,35 @@ public class MainActivity extends BridgeActivity {
 
         connectivityManager = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
         if (getBridge() != null && getBridge().getWebView() != null) {
-            getBridge().getWebView().addJavascriptInterface(new EdgeNetworkBridge(), "NioxEdgeNetwork");
+            WebView webView = getBridge().getWebView();
+            webView.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+            webView.addJavascriptInterface(new EdgeNetworkBridge(), "NioxEdgeNetwork");
         }
         registerWifiEdgeMonitor();
+        scanActiveWifiAndBind(false);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        scanActiveWifiAndBind(false);
+    }
+
+    private void scanActiveWifiAndBind(final boolean notifyUi) {
+        if (connectivityManager == null) return;
+        try {
+            Network[] networks = connectivityManager.getAllNetworks();
+            for (Network net : networks) {
+                NetworkCapabilities caps = connectivityManager.getNetworkCapabilities(net);
+                if (caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                    latestWifiNetwork = net;
+                    probeAndBindIfBusEdge(net, notifyUi);
+                    return;
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Unable to scan active Wi-Fi networks: " + e.getMessage());
+        }
     }
 
     private String sanitizeIp(String raw) {
@@ -129,6 +156,13 @@ public class MainActivity extends BridgeActivity {
                         connectivityManager.bindProcessToNetwork(wifiNetwork);
                         boundEdgeNetwork = wifiNetwork;
                         Log.i(TAG, "Bound NioxPlay process to offline bus Wi-Fi (" + edgeIp + ")");
+                    }
+                    try {
+                        JSONObject boundPayload = new JSONObject();
+                        boundPayload.put("connected", true);
+                        boundPayload.put("edgeIp", edgeIp);
+                        emitJsEvent("niox-edge-bound", boundPayload);
+                    } catch (Exception ignored) {
                     }
                     if (notifyUi) {
                         JSONObject payload = new JSONObject();
@@ -229,6 +263,8 @@ public class MainActivity extends BridgeActivity {
         public void rebindWifi() {
             if (latestWifiNetwork != null) {
                 probeAndBindIfBusEdge(latestWifiNetwork, true);
+            } else {
+                scanActiveWifiAndBind(true);
             }
         }
 

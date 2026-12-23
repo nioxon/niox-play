@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { connectionState } from '../store/api'
+import { connectionState, ensureEdgeConnectivity, isLocalBusConnected } from '../store/api'
 
 const isLocalEdgeHost = () => {
   if (typeof window === 'undefined') return false
@@ -261,6 +261,7 @@ class CmsService {
    * Fetch all published CMS pages for nioxplayapp & all
    */
   async getPages(targetApp = 'nioxplayapp', forceRefresh = false) {
+    await ensureEdgeConnectivity().catch(() => false)
     if (!forceRefresh && this.listCache && Array.isArray(this.listCache) && this.listCache.length > 0) {
       return this.listCache
     }
@@ -277,7 +278,7 @@ class CmsService {
         return data
       }
     } catch (err) {
-      if (!connectionState.isLocalBus && !isLocalEdgeHost()) {
+      if (!isLocalBusConnected() && !isLocalEdgeHost()) {
         console.warn('[CmsService] API fetch failed, trying cloud fallback...', err?.message)
 
         // Fallback to cloud master API only outside offline in-bus edge environments
@@ -307,6 +308,7 @@ class CmsService {
    * Fetch a single page by slug
    */
   async getPageBySlug(slug, forceRefresh = false) {
+    await ensureEdgeConnectivity().catch(() => false)
     const cleanSlug = String(slug || '').trim().toLowerCase()
     if (!cleanSlug) return null
 
@@ -323,7 +325,7 @@ class CmsService {
         return page
       }
     } catch (err) {
-      if (!connectionState.isLocalBus && !isLocalEdgeHost()) {
+      if (!isLocalBusConnected() && !isLocalEdgeHost()) {
         console.warn(`[CmsService] Failed to fetch page '${cleanSlug}' from primary API:`, err?.message)
 
         // Fallback to cloud master API only outside offline in-bus edge environments

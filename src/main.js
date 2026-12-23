@@ -6,7 +6,7 @@ import axios from 'axios'
 import { useToast } from '@/store/useToast'
 import { initCapacitorApp } from '@/services/CapacitorService'
 import { initTvNavigation } from '@/utils/tvNavigation'
-import { isLocalEdgeOrigin } from '@/store/api'
+import { isLocalBusConnected } from '@/store/api'
 import SkeletonImage from '@/components/ui/SkeletonImage.vue'
 import GridSkeleton from '@/components/ui/GridSkeleton.vue'
 import DetailsSkeleton from '@/components/ui/DetailsSkeleton.vue'
@@ -28,7 +28,7 @@ axios.interceptors.response.use(
     const { showToast } = useToast()
     const reqUrl = String(error.config?.url || '')
     const isSuppressedCloudCall = Boolean(error.config?.skipNetworkToast) || (
-      isLocalEdgeOrigin() &&
+      isLocalBusConnected() &&
       (reqUrl.includes('master-api.nioxon.cloud') || reqUrl.includes('nioxplay.nioxon.cloud'))
     )
 
