@@ -261,11 +261,17 @@ export const getBaseUrl = () => {
 // Helper for media/image/video asset URLs (switches between local NVMe SSD and Cloudflare CDN)
 export const resolveMediaUrl = (path) => {
   if (!path) return '/assets/placeholder.png';
-  
+
+  // Unwrap broken double-URLs emitted by legacy backend URL::to('/' . 'https://...')
+  const doubleMatch = String(path).match(/^https?:\/\/[^\/]+\/(https?:\/\/.*)$/i);
+  if (doubleMatch) {
+    path = doubleMatch[1];
+  }
+
   // If already full HTTP/HTTPS URL
   if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('blob:') || path.startsWith('data:')) {
     // When on in-bus offline Wi-Fi, map cloud CDN/Backblaze URLs to the local bus box (/storage/...)
-    if (connectionState.isLocalBus && connectionState.mediaBase && !path.includes('192.168.') && !path.includes('.lan') && !path.includes('/api/v1/device/play-ad')) {
+    if (connectionState.isLocalBus && connectionState.mediaBase && !path.includes('192.168.') && !path.includes('/api/v1/device/play-ad')) {
       try {
         const parsed = new URL(path);
         const host = parsed.hostname.toLowerCase();
@@ -275,7 +281,7 @@ export const resolveMediaUrl = (path) => {
           const rel = parts.length > 1 ? parts[1].replace(/^\/+/, '') : pathname;
           return `${connectionState.mediaBase}/storage/${rel}`;
         }
-        if (host === 'cdn.nioxplay.com' || host.endsWith('.nioxon.cloud') || host.endsWith('.nioxplay.com')) {
+        if (host === 'cdn.nioxplay.com' || host.endsWith('.nioxon.cloud') || host.endsWith('.nioxplay.com') || host.endsWith('.nioxplay.lan') || host === 'ott-api.test') {
           const rel = pathname.startsWith('storage/') ? pathname : `storage/${pathname}`;
           return `${connectionState.mediaBase}/${rel}`;
         }

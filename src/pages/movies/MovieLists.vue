@@ -85,7 +85,7 @@ const fetchMovies = async (loadMore = false) => {
       if (!url) return '/assets/placeholder.png'
       const doubleUrlMatch = url.match(/https?:\/\/[^\/]+\/(https?:\/\/.*)/)
       if (doubleUrlMatch) {
-        return doubleUrlMatch[1]
+        return resolveMediaUrl(doubleUrlMatch[1])
       }
       return resolveMediaUrl(url)
     }

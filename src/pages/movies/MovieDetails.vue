@@ -5,6 +5,7 @@ import ContentRow from '@/components/home/ContentRow.vue'
 import MovieService from '@/services/movie.service'
 import WatchlistService from '@/services/watchlist.service'
 import { useAuth } from '@/store/useAuth'
+import { resolveMediaUrl } from '@/store/api'
 
 const route = useRoute()
 const router = useRouter()
@@ -35,7 +36,7 @@ const fetchMovieDetails = async () => {
       id: data.movie_id,
       slug: data.video_slug || data.slug || '',
       title: data.movie_title,
-      image: data.movie_image,
+      image: resolveMediaUrl(data.movie_image),
       description: decodeHtml(data.description),
       year: data.release_date ? data.release_date.split(' ').pop() : '',
       match: data.movie_access,
@@ -49,20 +50,20 @@ const fetchMovieDetails = async () => {
     cast.value = (data.actor_list || []).map(actor => ({
       id: actor.ad_id,
       name: actor.ad_name,
-      image: actor.ad_image
+      image: resolveMediaUrl(actor.ad_image)
     }))
 
     directors.value = (data.director_list || []).map(director => ({
       id: director.ad_id,
       name: director.ad_name,
-      image: director.ad_image
+      image: resolveMediaUrl(director.ad_image)
     }))
 
     relatedMovies.value = (data.related_movies || []).map(m => ({
       id: m.movie_id,
       slug: m.video_slug || m.slug || '',
       title: m.movie_title,
-      image: m.movie_poster,
+      image: resolveMediaUrl(m.movie_poster),
       duration: m.movie_duration,
       match: m.movie_access
     }))
