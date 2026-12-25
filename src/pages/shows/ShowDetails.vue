@@ -5,6 +5,7 @@ import ContentRow from '@/components/home/ContentRow.vue'
 import ShowService from '@/services/show.service'
 import WatchlistService from '@/services/watchlist.service'
 import { useAuth } from '@/store/useAuth'
+import { resolveMediaUrl } from '@/store/api'
 
 const route = useRoute()
 const router = useRouter()
@@ -36,7 +37,7 @@ const fetchShowDetails = async () => {
       id: data.show_id || data.id || id,
       slug: data.show_slug || data.slug || '',
       title: data.show_name || data.show_title || data.title || '',
-      image: data.show_image || data.show_poster || data.image || '',
+      image: resolveMediaUrl(data.show_image || data.show_poster || data.image),
       description: decodeHtml(data.description || data.show_description),
       year: data.release_date ? data.release_date.split(' ').pop() : '',
       match: data.show_access,
@@ -50,7 +51,7 @@ const fetchShowDetails = async () => {
       id: s.show_id,
       slug: s.show_slug || s.slug || '',
       title: s.show_name || s.show_title || s.title || '',
-      image: s.show_poster || s.show_image,
+      image: resolveMediaUrl(s.show_poster || s.show_image),
       match: s.show_access
     }))
 
@@ -94,7 +95,7 @@ const fetchEpisodes = async () => {
       episodeNumber: index + 1,
       title: ep.episode_title || ep.video_title || `Episode ${index + 1}`,
       duration: ep.episode_duration || ep.video_duration || '45m',
-      image: ep.episode_image || ep.video_image || show.value.image,
+      image: resolveMediaUrl(ep.episode_image || ep.video_image) || show.value.image,
       description: decodeHtml(ep.episode_description || ep.description)
     }))
   } catch (error) {

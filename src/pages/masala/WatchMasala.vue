@@ -34,7 +34,7 @@ const fetchShortDetails = async (id) => {
     id: details.masala_id || details.id || details.video_id || id,
     masalaTitle: masalaName,
     title: details.episode_title || masalaName,
-    image: details.masala_poster || details.masala_image || details.image || details.video_image || details.movie_poster || details.poster || details.slider_image || '',
+    image: resolveMediaUrl(details.masala_poster || details.masala_image || details.image || details.video_image || details.movie_poster || details.poster || details.slider_image),
     description: decodeHtml(details.masala_info || details.description || details.masala_description),
     videoUrl: details.video_url || details.masala_url || details.masala_video || details.url || details.video || details.trailer_url || '',
     seasonList: details.season_list || []
@@ -76,7 +76,7 @@ const initializeFeed = async () => {
           masalaTitle: mainShort.masalaTitle || mainShort.title,
           episodeNumber: ep.episode_number || (idx + 1),
           title: ep.episode_title || ep.video_title || `Episode ${idx + 1}`,
-          image: ep.episode_image || ep.video_image || mainShort.image || '',
+          image: resolveMediaUrl(ep.episode_image || ep.video_image || mainShort.image),
           videoUrl: ep.episode_url || ep.video_url || ep.masala_url || ep.url || ep.trailer_url || '',
           description: decodeHtml(ep.episode_info || ep.episode_description || ep.description || mainShort.description),
           seasonList: mainShort.seasonList
@@ -102,7 +102,7 @@ const initializeFeed = async () => {
           id: m.masala_id || m.id || m.video_id || m.movie_id,
           masalaTitle: mName,
           title: mName,
-          image: m.masala_poster || m.masala_image || m.video_image || m.image || '',
+          image: resolveMediaUrl(m.masala_poster || m.masala_image || m.video_image || m.image),
           videoUrl: m.video_url || m.masala_url || m.masala_video || m.url || m.video || '',
           description: decodeHtml(m.masala_info || m.description || m.masala_description || '')
         }

@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import ContentRow from '@/components/home/ContentRow.vue'
 import MasalaService from '@/services/masala.service'
 import { useAuth } from '@/store/useAuth'
+import { resolveMediaUrl } from '@/store/api'
 
 const route = useRoute()
 const router = useRouter()
@@ -34,7 +35,7 @@ const fetchMasalaDetails = async () => {
     masala.value = {
       id: details.masala_id || details.id || details.video_id || id,
       title: details.masala_name || details.masala_title || details.title || details.video_title || details.movie_title || 'Untitled',
-      image: details.masala_poster || details.masala_image || details.image || details.video_image || details.movie_poster || details.poster || details.slider_image || '/assets/placeholder.png',
+      image: resolveMediaUrl(details.masala_poster || details.masala_image || details.image || details.video_image || details.movie_poster || details.poster || details.slider_image),
       description: decodeHtml(details.masala_info || details.description || details.masala_description),
       views: details.views || 'Trending'
     }
@@ -42,7 +43,7 @@ const fetchMasalaDetails = async () => {
     relatedMasala.value = (details.related_masalas || details.related_masala || details.related_movies || details.related_videos || []).map(m => ({
       id: m.masala_id || m.movie_id || m.video_id || m.id,
       title: m.masala_name || m.masala_title || m.movie_title || m.video_title || m.title || 'Untitled',
-      image: m.masala_poster || m.masala_image || m.movie_poster || m.video_image || m.image || m.poster || m.slider_image || '/assets/placeholder.png',
+      image: resolveMediaUrl(m.masala_poster || m.masala_image || m.movie_poster || m.video_image || m.image || m.poster || m.slider_image),
     }))
 
     // If season_list is provided in the details response, use it directly!
@@ -90,7 +91,7 @@ const fetchEpisodes = async () => {
       episodeNumber: index + 1,
       title: ep.episode_title || ep.video_title || `Episode ${index + 1}`,
       duration: ep.episode_duration || ep.video_duration || '0m',
-      image: ep.episode_image || ep.video_image || masala.value.image,
+      image: resolveMediaUrl(ep.episode_image || ep.video_image) || masala.value.image,
       description: decodeHtml(ep.episode_description || ep.description)
     }))
   } catch (error) {

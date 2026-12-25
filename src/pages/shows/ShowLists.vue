@@ -4,6 +4,7 @@ import { useRouter, useRoute } from 'vue-router'
 import ContentRow from '@/components/home/ContentRow.vue'
 import ShowService from '@/services/show.service'
 import HomeService from '@/services/home.service'
+import { resolveMediaUrl } from '@/store/api'
 
 const router = useRouter()
 const route = useRoute()
@@ -87,7 +88,7 @@ const fetchShows = async (loadMore = false) => {
       id: s.show_id || s.id,
       slug: s.show_slug || s.series_slug || s.slug || '',
       title: s.show_title || s.title,
-      image: s.show_poster || s.poster || s.show_image || s.image || '/assets/placeholder.png',
+      image: resolveMediaUrl(s.show_poster || s.poster || s.show_image || s.image),
       duration: s.show_duration || s.duration,
       match: s.show_access || s.access || 'Free'
     }))

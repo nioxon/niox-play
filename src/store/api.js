@@ -262,28 +262,50 @@ export const getBaseUrl = () => {
 export const resolveMediaUrl = (path) => {
   if (!path) return '/assets/placeholder.png';
 
-  // Unwrap broken double-URLs emitted by legacy backend URL::to('/' . 'https://...')
-  const doubleMatch = String(path).match(/^https?:\/\/[^\/]+\/(https?:\/\/.*)$/i);
-  if (doubleMatch) {
-    path = doubleMatch[1];
+  const rawStr = String(path).trim();
+  if (!rawStr) return '/assets/placeholder.png';
+
+  // Keep bundled static assets intact (e.g. /assets/placeholder.png)
+  if (rawStr.startsWith('/assets/') || rawStr.startsWith('assets/')) {
+    return rawStr.startsWith('/') ? rawStr : `/${rawStr}`;
   }
+
+  // Unwrap broken double-URLs emitted by legacy backend URL::to('/' . 'https://...')
+  const doubleMatch = rawStr.match(/^https?:\/\/[^\/]+\/(https?:\/\/.*)$/i);
+  path = doubleMatch ? doubleMatch[1] : rawStr;
 
   // If already full HTTP/HTTPS URL
   if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('blob:') || path.startsWith('data:')) {
-    // When on in-bus offline Wi-Fi, map cloud CDN/Backblaze URLs to the local bus box (/storage/...)
-    if (connectionState.isLocalBus && connectionState.mediaBase && !path.includes('192.168.') && !path.includes('/api/v1/device/play-ad')) {
+    // When on in-bus offline Wi-Fi, map cloud CDN/Backblaze/.lan URLs to the active local bus box (http://192.168.1.2/...)
+    if (connectionState.isLocalBus && connectionState.mediaBase && !path.startsWith('blob:') && !path.startsWith('data:')) {
       try {
         const parsed = new URL(path);
         const host = parsed.hostname.toLowerCase();
         const pathname = parsed.pathname.replace(/^\/+/, '');
+        const edgeHost = new URL(connectionState.mediaBase).hostname.toLowerCase();
+
         if (host.includes('backblazeb2.com')) {
           const parts = pathname.split(/\/?niox-main-bucket\//);
           const rel = parts.length > 1 ? parts[1].replace(/^\/+/, '') : pathname;
-          return `${connectionState.mediaBase}/storage/${rel}`;
+          const prefix = /^(storage|hls|media|api\/v1)\//i.test(rel) ? rel : `storage/${rel}`;
+          return `${connectionState.mediaBase}/${prefix}`;
         }
-        if (host === 'cdn.nioxplay.com' || host.endsWith('.nioxon.cloud') || host.endsWith('.nioxplay.com') || host.endsWith('.nioxplay.lan') || host === 'ott-api.test') {
-          const rel = pathname.startsWith('storage/') ? pathname : `storage/${pathname}`;
-          return `${connectionState.mediaBase}/${rel}`;
+
+        const isKnownEcosystemOrEdgeHost =
+          host === 'cdn.nioxplay.com' ||
+          host.endsWith('.nioxon.cloud') ||
+          host.endsWith('.nioxplay.com') ||
+          host.endsWith('.nioxplay.lan') ||
+          host === 'nioxplay.lan' ||
+          host === 'nioxplay.local' ||
+          host === 'ott-api.test' ||
+          (host.startsWith('192.168.') && host !== edgeHost);
+
+        if (isKnownEcosystemOrEdgeHost) {
+          const mappedPath = /^(storage|hls|media|api\/v1)\//i.test(pathname)
+            ? pathname
+            : `storage/${pathname}`;
+          return `${connectionState.mediaBase}/${mappedPath}${parsed.search || ''}`;
         }
       } catch {
         // Fallback to raw path

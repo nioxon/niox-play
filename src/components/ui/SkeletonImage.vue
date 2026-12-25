@@ -1,5 +1,6 @@
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { resolveMediaUrl } from '@/store/api'
 
 const props = defineProps({
   src: {
@@ -39,14 +40,43 @@ const props = defineProps({
 
 const isLoaded = ref(false)
 const hasError = ref(false)
-const currentSrc = ref(props.src)
+const normalizeSrc = (raw) => {
+  if (!raw) return props.fallbackSrc
+  const val = String(raw).trim()
+  if (!val || val.startsWith('/assets/') || val.startsWith('data:') || val.startsWith('blob:')) {
+    return val || props.fallbackSrc
+  }
+  return resolveMediaUrl(val)
+}
+const currentSrc = ref(normalizeSrc(props.src))
 
 // Watch src changes and re-trigger skeleton shimmer
 watch(() => props.src, (newVal) => {
-  currentSrc.value = newVal
+  currentSrc.value = normalizeSrc(newVal)
   isLoaded.value = false
   hasError.value = false
 }, { immediate: true })
+
+const handleEdgeChange = () => {
+  const updated = normalizeSrc(props.src)
+  if (updated && updated !== currentSrc.value) {
+    currentSrc.value = updated
+    isLoaded.value = false
+    hasError.value = false
+  }
+}
+
+onMounted(() => {
+  if (typeof window !== 'undefined') {
+    window.addEventListener('niox-edge-status-changed', handleEdgeChange)
+  }
+})
+
+onUnmounted(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('niox-edge-status-changed', handleEdgeChange)
+  }
+})
 
 const aspectClass = computed(() => {
   switch (props.aspect) {

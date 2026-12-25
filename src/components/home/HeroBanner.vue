@@ -3,7 +3,7 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import WatchlistService from '@/services/watchlist.service'
 import { useAuth } from '@/store/useAuth'
-import { postNioxData, getNetworkContext } from '@/store/api'
+import { postNioxData, getNetworkContext, resolveMediaUrl } from '@/store/api'
 
 const props = defineProps({
   bannerData: {
@@ -35,9 +35,9 @@ const currentBannerImage = computed(() => {
   const show = currentShow.value
   if (!show) return ''
   if (isMobile.value && show.image_mobile) {
-    return show.image_mobile
+    return resolveMediaUrl(show.image_mobile)
   }
-  return show.image || show.image_mobile || ''
+  return resolveMediaUrl(show.image || show.image_mobile || '')
 })
 
 let interval

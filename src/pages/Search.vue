@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import SearchService from '@/services/search.service'
+import { resolveMediaUrl } from '@/store/api'
 
 const router = useRouter()
 const searchQuery = ref('')
@@ -47,7 +48,7 @@ const performSearch = async () => {
         id: item.masala_id || item.video_id || item.movie_id || item.show_id || item.id,
         slug: item.video_slug || item.series_slug || item.show_slug || item.slug || '',
         title: item.masala_name || item.masala_title || item.video_title || item.movie_title || item.show_title || item.title,
-        image: item.masala_poster || item.movie_poster || item.show_poster || item.poster || item.masala_image || item.video_image || item.image || '/assets/placeholder.png',
+        image: resolveMediaUrl(item.masala_poster || item.movie_poster || item.show_poster || item.poster || item.masala_image || item.video_image || item.image),
         type,
         match: item.video_access || item.movie_access || item.show_access || item.masala_access || 'Free'
       }

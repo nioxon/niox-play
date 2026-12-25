@@ -102,7 +102,7 @@ const handleVideoEnded = async () => {
           .map(item => ({
             id: item.movie_id || item.show_id || item.id,
             title: item.movie_title || item.show_title || item.video_title || item.title || 'Untitled',
-            image: item.movie_poster || item.show_poster || item.video_image || item.image || '/assets/placeholder.png',
+            image: resolveMediaUrl(item.movie_poster || item.show_poster || item.video_image || item.image),
             type: item.movie_id ? 'movie' : 'show'
           }))
       } catch (e) {
@@ -340,7 +340,7 @@ const fetchShowData = async () => {
       episodeNumber: index + 1,
       title: ep.episode_title || ep.video_title || `Episode ${index + 1}`,
       duration: ep.episode_duration || ep.video_duration || '45m',
-      image: ep.episode_image || ep.video_image || showData.show_image || '',
+      image: resolveMediaUrl(ep.episode_image || ep.video_image || showData.show_image),
       description: decodeHtml(ep.episode_description || ep.description),
       videoUrl: ep.video_url || ep.episode_url || ''
     }))

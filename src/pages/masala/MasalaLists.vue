@@ -3,6 +3,7 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import MasalaService from '@/services/masala.service'
 import HomeService from '@/services/home.service'
+import { resolveMediaUrl } from '@/store/api'
 
 const router = useRouter()
 const route = useRoute()
@@ -90,7 +91,7 @@ const fetchMasala = async (loadMore = false) => {
     const mapped = masalaArray.map(m => ({
       id: m.masala_id || m.id || m.video_id || m.movie_id,
       title: m.masala_name || m.masala_title || m.video_title || m.title || m.movie_title || 'Untitled',
-      image: m.masala_poster || m.masala_image || m.video_image || m.image || m.movie_poster || m.poster || m.slider_image || '/assets/placeholder.png',
+      image: resolveMediaUrl(m.masala_poster || m.masala_image || m.video_image || m.image || m.movie_poster || m.poster || m.slider_image),
       views: m.views || randomViews()
     }))
 

@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import WatchlistService from '@/services/watchlist.service'
 import { useAuth } from '@/store/useAuth'
+import { resolveMediaUrl } from '@/store/api'
 
 const router = useRouter()
 const { userId } = useAuth()
@@ -27,7 +28,7 @@ const fetchWatchlist = async () => {
         id: item.post_id || item.masala_id || item.video_id || item.movie_id || item.show_id || item.id,
         slug: item.video_slug || item.series_slug || item.slug || '',
         title: item.post_title || item.masala_name || item.masala_title || item.video_title || item.movie_title || item.show_title || item.title || 'Untitled',
-        image: item.post_image || item.masala_poster || item.movie_poster || item.show_poster || item.poster || item.masala_image || item.video_image || item.image || '/assets/placeholder.png',
+        image: resolveMediaUrl(item.post_image || item.masala_poster || item.movie_poster || item.show_poster || item.poster || item.masala_image || item.video_image || item.image),
         type,
         match: item.masala_access || item.video_access || item.movie_access || item.show_access || 'Free'
       }
