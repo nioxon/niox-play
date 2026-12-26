@@ -86,14 +86,17 @@ const openActivation = (type) => {
 }
 
 onMounted(async () => {
-  if (isAuthenticated.value) {
-    await wallet.fetchWallet()
+  if (!isAuthenticated.value) {
+    router.replace({ path: '/login', query: { redirect: '/wallet' } })
+    return
   }
+  await wallet.fetchWallet()
 })
 </script>
 
 <template>
   <div 
+    v-if="isAuthenticated"
     class="min-h-screen bg-[#07080c] text-white pb-28 px-4 sm:px-6 max-w-4xl mx-auto"
     :style="{ paddingTop: 'max(88px, calc(72px + env(safe-area-inset-top, 0px)))' }"
   >

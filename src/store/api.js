@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { reactive } from 'vue';
 import { useToast } from './useToast';
 
 // ================= HYBRID DUAL-MODE (EDGE-FIRST / CLOUD-FALLBACK) CONNECTIVITY ENGINE =================
@@ -49,15 +50,74 @@ export const isLocalEdgeOrigin = () => {
   );
 };
 
-const _initialLocalOrigin = isLocalEdgeOrigin() && typeof window !== 'undefined' ? window.location.origin : null;
+export const isTravelModeLocked = () => {
+  if (typeof window === 'undefined') return false;
+  if (localStorage.getItem('niox_travel_mode_lock') === '1') return true;
+  if (window.NioxEdgeNetwork && typeof window.NioxEdgeNetwork.isTravelMode === 'function') {
+    try {
+      return Boolean(window.NioxEdgeNetwork.isTravelMode());
+    } catch {}
+  }
+  return false;
+};
 
-export const connectionState = {
-  mode: _initialLocalOrigin ? 'LOCAL_BUS_EDGE' : 'CLOUD_STREAMING', // 'LOCAL_BUS_EDGE' | 'CLOUD_STREAMING' | 'OFFLINE_STANDALONE'
-  isLocalBus: Boolean(_initialLocalOrigin),
-  apiBase: _initialLocalOrigin ? `${_initialLocalOrigin}/api/v1` : 'https://nioxplay.nioxon.cloud/api/v1',
-  mediaBase: _initialLocalOrigin || 'https://cdn.nioxplay.com',
-  badge: _initialLocalOrigin ? '⚡ Onboard Bus Wi-Fi (Zero Mobile Data)' : '☁️ Cloud Streaming',
+const _initialLocalOrigin = isLocalEdgeOrigin() && typeof window !== 'undefined' ? window.location.origin : null;
+const _initialConfiguredIp = getConfiguredEdgeIp();
+const _initialTravelLocked = isTravelModeLocked();
+
+export const connectionState = reactive({
+  mode: _initialLocalOrigin ? 'LOCAL_BUS_EDGE' : (_initialTravelLocked ? 'TRAVEL_LOCKED_OFFLINE' : 'CLOUD_STREAMING'), // 'LOCAL_BUS_EDGE' | 'TRAVEL_LOCKED_OFFLINE' | 'CLOUD_STREAMING'
+  isLocalBus: Boolean(_initialLocalOrigin || _initialTravelLocked),
+  isEdgeReachable: Boolean(_initialLocalOrigin),
+  travelLocked: _initialTravelLocked,
+  apiBase: _initialLocalOrigin
+    ? `${_initialLocalOrigin}/api/v1`
+    : (_initialTravelLocked ? `http://${_initialConfiguredIp}/api/v1` : 'https://nioxplay.nioxon.cloud/api/v1'),
+  mediaBase: _initialLocalOrigin || (_initialTravelLocked ? `http://${_initialConfiguredIp}` : 'https://cdn.nioxplay.com'),
+  badge: _initialLocalOrigin
+    ? '⚡ Onboard Bus Wi-Fi (Zero Mobile Data)'
+    : (_initialTravelLocked ? `🔒 Bus IP Lock (${_initialConfiguredIp})` : '☁️ Cloud Streaming'),
   lastProbedAt: null
+});
+
+export const setTravelModeLock = (enabled, edgeIp = '') => {
+  if (typeof window === 'undefined') return false;
+  const cleanIp = edgeIp
+    ? String(edgeIp).trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '')
+    : getConfiguredEdgeIp();
+  if (cleanIp) {
+    localStorage.setItem('niox_edge_ip', cleanIp);
+  }
+  if (enabled) {
+    localStorage.setItem('niox_travel_mode_lock', '1');
+    connectionState.travelLocked = true;
+    connectionState.isLocalBus = true;
+    connectionState.mode = connectionState.isEdgeReachable ? 'LOCAL_BUS_EDGE' : 'TRAVEL_LOCKED_OFFLINE';
+    connectionState.apiBase = `http://${cleanIp}/api/v1`;
+    connectionState.mediaBase = `http://${cleanIp}`;
+    connectionState.badge = connectionState.isEdgeReachable
+      ? `🔒 Bus Wi-Fi (${cleanIp})`
+      : `🔒 Bus IP Lock (${cleanIp})`;
+    if (window.NioxEdgeNetwork) {
+      try {
+        window.NioxEdgeNetwork.setEdgeIp?.(cleanIp);
+        window.NioxEdgeNetwork.setTravelMode?.(true);
+      } catch {}
+    }
+  } else {
+    localStorage.removeItem('niox_travel_mode_lock');
+    connectionState.travelLocked = false;
+    if (window.NioxEdgeNetwork) {
+      try {
+        window.NioxEdgeNetwork.disconnectBusWifi?.();
+      } catch {}
+    }
+  }
+  window.dispatchEvent(new CustomEvent('niox-edge-status-changed', {
+    detail: { isLocalBus: connectionState.isLocalBus, travelLocked: connectionState.travelLocked, apiBase: connectionState.apiBase }
+  }));
+  checkEdgeConnectivity(true);
+  return Boolean(enabled);
 };
 
 let edgeCheckPromise = null;
@@ -92,12 +152,13 @@ export const checkEdgeConnectivity = async (force = false) => {
     }
 
     const configuredEdgeIp = getConfiguredEdgeIp();
+    const travelLocked = isTravelModeLocked();
     const isLocalEdgeHost = host === '192.168.1.2' || host === configuredEdgeIp || host === '192.168.4.1' || host.endsWith('.lan') || host.endsWith('.local');
     const isHttpsBrowser = !isNative && protocol === 'https:';
     const candidateEdgeEndpoints = [
       ...(isLocalEdgeHost ? [`${window.location.origin}/api/v1/ping`] : []),
       ...(isHttpsBrowser
-        ? ['https://nioxplay.lan/api/v1/ping', `https://${configuredEdgeIp}/api/v1/ping`]
+        ? [`https://${configuredEdgeIp}/api/v1/ping`, 'https://nioxplay.lan/api/v1/ping']
         : [
             `http://${configuredEdgeIp}/api/v1/ping`,
             'http://192.168.1.2/api/v1/ping',
@@ -135,12 +196,16 @@ export const checkEdgeConnectivity = async (force = false) => {
           const rootOrigin = endpoint.replace(/\/api\/v1\/ping$/, '');
           connectionState.mode = 'LOCAL_BUS_EDGE';
           connectionState.isLocalBus = true;
+          connectionState.isEdgeReachable = true;
+          connectionState.travelLocked = travelLocked;
           connectionState.apiBase = `${rootOrigin}/api/v1`;
           connectionState.mediaBase = rootOrigin;
-          connectionState.badge = '⚡ Onboard Bus Wi-Fi (Zero Mobile Data)';
+          connectionState.badge = travelLocked
+            ? `🔒 Bus Wi-Fi (${configuredEdgeIp} Only)`
+            : '⚡ Onboard Bus Wi-Fi (Zero Mobile Data)';
           connectionState.lastProbedAt = Date.now();
-          if (!wasLocal) {
-            window.dispatchEvent(new CustomEvent('niox-edge-status-changed', { detail: { isLocalBus: true, apiBase: connectionState.apiBase } }));
+          if (!wasLocal || connectionState.apiBase !== `${rootOrigin}/api/v1`) {
+            window.dispatchEvent(new CustomEvent('niox-edge-status-changed', { detail: { isLocalBus: true, travelLocked, apiBase: connectionState.apiBase } }));
           }
           return true;
         }
@@ -149,15 +214,32 @@ export const checkEdgeConnectivity = async (force = false) => {
       }
     }
 
+    // Strict Travel Mode Lock: NEVER fall back to Cloud/Mobile Data when passenger locked to Bus EAP IP
+    if (travelLocked) {
+      const strictOrigin = `http://${configuredEdgeIp}`;
+      connectionState.mode = 'TRAVEL_LOCKED_OFFLINE';
+      connectionState.isLocalBus = true;
+      connectionState.isEdgeReachable = false;
+      connectionState.travelLocked = true;
+      connectionState.apiBase = `${strictOrigin}/api/v1`;
+      connectionState.mediaBase = strictOrigin;
+      connectionState.badge = `🔒 Bus IP Lock (${configuredEdgeIp})`;
+      connectionState.lastProbedAt = Date.now();
+      window.dispatchEvent(new CustomEvent('niox-edge-status-changed', { detail: { isLocalBus: true, travelLocked: true, isEdgeReachable: false, apiBase: connectionState.apiBase } }));
+      return false;
+    }
+
     // Fallback to Cloud mode
     connectionState.mode = 'CLOUD_STREAMING';
     connectionState.isLocalBus = false;
+    connectionState.isEdgeReachable = false;
+    connectionState.travelLocked = false;
     connectionState.apiBase = 'https://nioxplay.nioxon.cloud/api/v1';
     connectionState.mediaBase = 'https://cdn.nioxplay.com';
     connectionState.badge = '☁️ NioxPlay Cloud';
     connectionState.lastProbedAt = Date.now();
     if (wasLocal) {
-      window.dispatchEvent(new CustomEvent('niox-edge-status-changed', { detail: { isLocalBus: false, apiBase: connectionState.apiBase } }));
+      window.dispatchEvent(new CustomEvent('niox-edge-status-changed', { detail: { isLocalBus: false, travelLocked: false, apiBase: connectionState.apiBase } }));
     }
     return false;
   };
@@ -187,7 +269,11 @@ if (typeof window !== 'undefined') {
  * Strictly returns true ONLY when pinging candidate local IP/URL succeeds
  */
 export const isLocalBusConnected = () => {
-  return Boolean((connectionState.isLocalBus && connectionState.mode === 'LOCAL_BUS_EDGE') || isLocalEdgeOrigin());
+  return Boolean(
+    connectionState.isEdgeReachable ||
+    (connectionState.isLocalBus && connectionState.mode === 'LOCAL_BUS_EDGE') ||
+    isLocalEdgeOrigin()
+  );
 };
 
 /**
@@ -208,6 +294,13 @@ export const getNetworkContext = () => {
 };
 
 export const getBaseUrl = () => {
+  if (isTravelModeLocked()) {
+    if (connectionState.isLocalBus && connectionState.apiBase && !connectionState.apiBase.includes('nioxplay.com') && !connectionState.apiBase.includes('nioxon.cloud')) {
+      return connectionState.apiBase;
+    }
+    return `http://${getConfiguredEdgeIp()}/api/v1`;
+  }
+
   if (connectionState.isLocalBus && connectionState.apiBase && !connectionState.apiBase.includes('nioxplay.com')) {
     return connectionState.apiBase;
   }
@@ -397,11 +490,15 @@ apiClient.interceptors.response.use((response) => {
     if (error.response.status === 401) {
       localStorage.removeItem('niox_user');
       window.location.href = '/login'; // Redirect unauthenticated users
-    } else {
+    } else if (!error.config?.skipNetworkToast) {
       showToast(error.response.data?.message || 'An API error occurred', 'error');
     }
-  } else {
-    showToast('Network error, please try again.', 'error');
+  } else if (!error.config?.skipNetworkToast) {
+    if (isTravelModeLocked()) {
+      showToast(`Bus Wi-Fi Lock (${getConfiguredEdgeIp()}): Connect to Bus EAP Wi-Fi or exit Travel Mode.`, 'error');
+    } else {
+      showToast('Network error, please try again.', 'error');
+    }
   }
 
   return Promise.reject(error);

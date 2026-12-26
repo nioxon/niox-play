@@ -36,6 +36,7 @@ public class MainActivity extends BridgeActivity {
     private static final String TAG = "NioxEdgeNet";
     private static final String PREFS_NAME = "niox_edge_prefs";
     private static final String KEY_EDGE_IP = "edge_ip";
+    private static final String KEY_TRAVEL_MODE = "travel_mode_lock";
     private static final String DEFAULT_EDGE_IP = "192.168.1.2";
     private static final int REQ_CAMERA_PERMISSION = 9041;
 
@@ -70,17 +71,38 @@ public class MainActivity extends BridgeActivity {
         if (connectivityManager == null) return;
         try {
             Network[] networks = connectivityManager.getAllNetworks();
+            Network fallbackWifi = null;
             for (Network net : networks) {
                 NetworkCapabilities caps = connectivityManager.getNetworkCapabilities(net);
                 if (caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
                     latestWifiNetwork = net;
-                    probeAndBindIfBusEdge(net, notifyUi);
+                    fallbackWifi = net;
+                    probeAndBindIfBusEdge(net, notifyUi, 1);
                     return;
                 }
+            }
+            if (fallbackWifi == null && notifyUi) {
+                JSONObject payload = new JSONObject();
+                payload.put("connected", false);
+                payload.put("edgeIp", getSavedEdgeIp());
+                payload.put("message", "No active Wi-Fi interface found. Connect to Bus EAP Wi-Fi or scan QR.");
+                emitJsEvent("niox-wifi-connect-result", payload);
             }
         } catch (Exception e) {
             Log.w(TAG, "Unable to scan active Wi-Fi networks: " + e.getMessage());
         }
+    }
+
+    private boolean isTravelModeSaved() {
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        return prefs.getBoolean(KEY_TRAVEL_MODE, false);
+    }
+
+    private void saveTravelMode(boolean enabled) {
+        getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_TRAVEL_MODE, enabled)
+                .apply();
     }
 
     private String sanitizeIp(String raw) {
@@ -118,7 +140,7 @@ public class MainActivity extends BridgeActivity {
             @Override
             public void onAvailable(Network network) {
                 latestWifiNetwork = network;
-                probeAndBindIfBusEdge(network, false);
+                probeAndBindIfBusEdge(network, false, 1);
             }
 
             @Override
@@ -128,6 +150,13 @@ public class MainActivity extends BridgeActivity {
                 }
                 if (network.equals(boundEdgeNetwork)) {
                     unbindEdgeNetwork();
+                    try {
+                        JSONObject lostPayload = new JSONObject();
+                        lostPayload.put("connected", false);
+                        lostPayload.put("edgeIp", getSavedEdgeIp());
+                        emitJsEvent("niox-edge-bound", lostPayload);
+                    } catch (Exception ignored) {
+                    }
                 }
             }
         };
@@ -139,44 +168,55 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    private void probeAndBindIfBusEdge(final Network wifiNetwork, final boolean notifyUi) {
+    private void probeAndBindIfBusEdge(final Network wifiNetwork, final boolean notifyUi, final int maxAttempts) {
         if (wifiNetwork == null || connectivityManager == null) return;
         executor.execute(() -> {
-            HttpURLConnection conn = null;
             String edgeIp = getSavedEdgeIp();
-            try {
-                URL pingUrl = new URL("http://" + edgeIp + "/api/v1/ping");
-                conn = (HttpURLConnection) wifiNetwork.openConnection(pingUrl);
-                conn.setRequestMethod("GET");
-                conn.setConnectTimeout(1500);
-                conn.setReadTimeout(1500);
-                int code = conn.getResponseCode();
-                if (code >= 200 && code < 300) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        connectivityManager.bindProcessToNetwork(wifiNetwork);
-                        boundEdgeNetwork = wifiNetwork;
-                        Log.i(TAG, "Bound NioxPlay process to offline bus Wi-Fi (" + edgeIp + ")");
+            int attempts = Math.max(1, maxAttempts);
+            for (int i = 0; i < attempts; i++) {
+                HttpURLConnection conn = null;
+                try {
+                    URL pingUrl = new URL("http://" + edgeIp + "/api/v1/ping");
+                    conn = (HttpURLConnection) wifiNetwork.openConnection(pingUrl);
+                    conn.setRequestMethod("GET");
+                    conn.setConnectTimeout(1500);
+                    conn.setReadTimeout(1500);
+                    int code = conn.getResponseCode();
+                    if (code >= 200 && code < 300) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                            connectivityManager.bindProcessToNetwork(wifiNetwork);
+                            boundEdgeNetwork = wifiNetwork;
+                            Log.i(TAG, "Bound NioxPlay process to offline bus Wi-Fi (" + edgeIp + ")");
+                        }
+                        try {
+                            JSONObject boundPayload = new JSONObject();
+                            boundPayload.put("connected", true);
+                            boundPayload.put("edgeIp", edgeIp);
+                            emitJsEvent("niox-edge-bound", boundPayload);
+                        } catch (Exception ignored) {
+                        }
+                        if (notifyUi) {
+                            JSONObject payload = new JSONObject();
+                            payload.put("connected", true);
+                            payload.put("edgeIp", edgeIp);
+                            payload.put("message", "Connected to Bus Server (" + edgeIp + "). Other apps stay on Mobile Data.");
+                            emitJsEvent("niox-wifi-connect-result", payload);
+                        }
+                        return;
                     }
-                    try {
-                        JSONObject boundPayload = new JSONObject();
-                        boundPayload.put("connected", true);
-                        boundPayload.put("edgeIp", edgeIp);
-                        emitJsEvent("niox-edge-bound", boundPayload);
-                    } catch (Exception ignored) {
-                    }
-                    if (notifyUi) {
-                        JSONObject payload = new JSONObject();
-                        payload.put("connected", true);
-                        payload.put("edgeIp", edgeIp);
-                        payload.put("message", "Connected to Bus Server (" + edgeIp + ")");
-                        emitJsEvent("niox-wifi-connect-result", payload);
-                    }
-                    return;
+                } catch (Exception e) {
+                    Log.d(TAG, "Wi-Fi probe attempt " + (i + 1) + " failed (" + e.getMessage() + ")");
+                } finally {
+                    if (conn != null) conn.disconnect();
                 }
-            } catch (Exception e) {
-                Log.d(TAG, "Wi-Fi is not NioxPlay edge (" + e.getMessage() + ")");
-            } finally {
-                if (conn != null) conn.disconnect();
+                if (i + 1 < attempts) {
+                    try {
+                        Thread.sleep(450);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                }
             }
 
             if (wifiNetwork.equals(boundEdgeNetwork)) {
@@ -255,14 +295,42 @@ public class MainActivity extends BridgeActivity {
                     .putString(KEY_EDGE_IP, clean)
                     .apply();
             if (latestWifiNetwork != null) {
-                probeAndBindIfBusEdge(latestWifiNetwork, false);
+                probeAndBindIfBusEdge(latestWifiNetwork, false, 1);
             }
+        }
+
+        @JavascriptInterface
+        public void setTravelMode(boolean enabled) {
+            saveTravelMode(enabled);
+            if (!enabled) {
+                releaseSpecifierCallback();
+                unbindEdgeNetwork();
+                try {
+                    JSONObject lostPayload = new JSONObject();
+                    lostPayload.put("connected", false);
+                    lostPayload.put("edgeIp", getSavedEdgeIp());
+                    emitJsEvent("niox-edge-bound", lostPayload);
+                } catch (Exception ignored) {
+                }
+            } else if (latestWifiNetwork != null) {
+                probeAndBindIfBusEdge(latestWifiNetwork, false, 1);
+            }
+        }
+
+        @JavascriptInterface
+        public boolean isTravelMode() {
+            return isTravelModeSaved();
+        }
+
+        @JavascriptInterface
+        public void disconnectBusWifi() {
+            setTravelMode(false);
         }
 
         @JavascriptInterface
         public void rebindWifi() {
             if (latestWifiNetwork != null) {
-                probeAndBindIfBusEdge(latestWifiNetwork, true);
+                probeAndBindIfBusEdge(latestWifiNetwork, true, 1);
             } else {
                 scanActiveWifiAndBind(true);
             }
@@ -327,6 +395,7 @@ public class MainActivity extends BridgeActivity {
                         .putString(KEY_EDGE_IP, cleanIp)
                         .apply();
             }
+            saveTravelMode(true);
 
             final String cleanSsid = ssid != null ? ssid.trim() : "";
             final String cleanPass = password != null ? password : "";
@@ -344,6 +413,7 @@ public class MainActivity extends BridgeActivity {
                     builder.setWpa2Passphrase(cleanPass);
                 }
 
+                // Request local Wi-Fi WITHOUT NET_CAPABILITY_INTERNET so Android keeps all other apps on 4G/5G Mobile Data
                 NetworkRequest request = new NetworkRequest.Builder()
                         .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
                         .setNetworkSpecifier(builder.build())
@@ -353,7 +423,12 @@ public class MainActivity extends BridgeActivity {
                     @Override
                     public void onAvailable(Network network) {
                         latestWifiNetwork = network;
-                        probeAndBindIfBusEdge(network, true);
+                        // Bind NioxPlay process immediately so requests route strictly over this Bus Wi-Fi
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                            connectivityManager.bindProcessToNetwork(network);
+                            boundEdgeNetwork = network;
+                        }
+                        probeAndBindIfBusEdge(network, true, 4);
                     }
 
                     @Override
@@ -362,7 +437,7 @@ public class MainActivity extends BridgeActivity {
                             JSONObject payload = new JSONObject();
                             payload.put("connected", false);
                             payload.put("ssid", cleanSsid);
-                            payload.put("message", "Wi-Fi connection was cancelled or SSID '" + cleanSsid + "' was not found in range.");
+                            payload.put("message", "Wi-Fi permission cancelled or SSID '" + cleanSsid + "' was not found in range.");
                             emitJsEvent("niox-wifi-connect-result", payload);
                         } catch (Exception ignored) {
                         }
@@ -372,6 +447,13 @@ public class MainActivity extends BridgeActivity {
                     public void onLost(Network network) {
                         if (network.equals(boundEdgeNetwork)) {
                             unbindEdgeNetwork();
+                            try {
+                                JSONObject lostPayload = new JSONObject();
+                                lostPayload.put("connected", false);
+                                lostPayload.put("edgeIp", getSavedEdgeIp());
+                                emitJsEvent("niox-edge-bound", lostPayload);
+                            } catch (Exception ignored) {
+                            }
                         }
                     }
                 };

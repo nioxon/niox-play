@@ -3,10 +3,28 @@ import AuthService from '@/services/AuthService';
 import authService from '@/services/auth.service';
 
 // A simple global state stored in memory and persisted in localStorage
-const user = ref(JSON.parse(localStorage.getItem('niox_user')) || null);
+const readStoredUser = () => {
+  try {
+    const raw = localStorage.getItem('niox_user');
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (!(parsed.token || parsed.user_id || parsed.id || parsed.phone || parsed.mobile)) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+};
+
+const user = ref(readStoredUser());
 
 export const useAuth = () => {
-  const isAuthenticated = computed(() => !!user.value);
+  const isAuthenticated = computed(() => Boolean(
+    user.value &&
+    (user.value.token || user.value.user_id || user.value.id || user.value.phone || user.value.mobile)
+  ));
   
   // Extract the user_id (fallback to null if not logged in)
   const userId = computed(() => user.value ? (user.value.user_id || user.value.id) : null);

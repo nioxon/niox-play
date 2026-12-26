@@ -75,7 +75,7 @@ onMounted(fetchPages)
 </script>
 
 <template>
-  <footer class="relative z-10 bg-[#07080d] border-t border-white/10 text-slate-400 text-xs overflow-hidden mt-16 md:mt-24">
+  <footer class="hidden md:block relative z-10 bg-[#07080d] border-t border-white/10 text-slate-400 text-xs overflow-hidden mt-24">
     
     <!-- Ambient Glow Top Accent -->
     <div class="absolute top-0 left-1/2 -translate-x-1/2 w-3/4 max-w-4xl h-px bg-gradient-to-r from-transparent via-blue-500/40 to-transparent"></div>
@@ -226,7 +226,7 @@ onMounted(fetchPages)
       <!-- Bottom Bar -->
       <div class="mt-10 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-slate-500">
         <p>
-          © 2026 NIOX Play Technologies Pvt Ltd. All rights reserved.
+          © 2026 Nioxon Technology Private Limited. All rights reserved.
         </p>
 
         <div class="flex items-center gap-2">

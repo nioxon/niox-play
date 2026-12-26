@@ -6,9 +6,9 @@ import { useWallet } from '@/store/useWallet'
 import { connectionState, checkEdgeConnectivity } from '@/store/api'
 import { 
   Home, Film, Tv, Flame, Bus, User, Search, 
-  Wifi, Cloud, Ticket, Utensils, Sparkles, LogOut, LogIn, Lock,
+  Wifi, Ticket, Utensils, Sparkles, LogOut, LogIn, Lock,
   Menu, X, ExternalLink, Bookmark, Compass, Radio,
-  Layers, ChevronRight, ShieldCheck, HelpCircle, Laptop, Coins, QrCode, FileText
+  Layers, ChevronRight, ShieldCheck, HelpCircle, Laptop, Coins, QrCode, FileText, Check
 } from 'lucide-vue-next'
 import CmsService from '@/services/cms.service'
 import { openEcosystemApp as launchEcosystemApp, getEcosystemBaseUrl } from '@/utils/ecosystem'
@@ -100,6 +100,50 @@ const openTakeBus = (path = '') => {
 
 const takebusLabelUrl = computed(() => getEcosystemBaseUrl('takebus'))
 
+const drawerPlatformPages = computed(() => {
+  const matched = cmsPages.value.filter(p => {
+    const s = (p.slug || '').toLowerCase()
+    return s.includes('about') || s.includes('contact') || s.includes('company')
+  })
+  return matched.length ? matched : [{ slug: 'about-us', title: 'About NIOX Play & Transit Media Network' }]
+})
+
+const drawerLegalPages = computed(() => {
+  const matched = cmsPages.value.filter(p => {
+    const s = (p.slug || '').toLowerCase()
+    return s.includes('privacy') || s.includes('terms') || s.includes('security')
+  })
+  return matched.length
+    ? matched
+    : [
+        { slug: 'privacy-policy', title: 'Privacy Policy & Data Security' },
+        { slug: 'terms-of-service', title: 'Terms of Service & Platform Guidelines' }
+      ]
+})
+
+const drawerTravelPolicies = computed(() => {
+  const matched = cmsPages.value.filter(p => {
+    const s = (p.slug || '').toLowerCase()
+    return s.includes('refund') || s.includes('cancel') || s.includes('insurance') || s.includes('loan')
+  })
+  return matched.length
+    ? matched
+    : [
+        { slug: 'refund-cancellation-policy', title: 'Cancellation, Refund & Rescheduling Policy' },
+        { slug: 'travel-insurance-policy', title: 'Travel Insurance Coverage & Claim Guidelines' },
+        { slug: 'instant-loan-terms-faq', title: 'Travel Instant Loan & Pay-Later FAQ' }
+      ]
+})
+
+const drawerCustomPages = computed(() => {
+  const used = new Set([
+    ...drawerPlatformPages.value.map(p => p.slug),
+    ...drawerLegalPages.value.map(p => p.slug),
+    ...drawerTravelPolicies.value.map(p => p.slug)
+  ])
+  return cmsPages.value.filter(p => !used.has(p.slug))
+})
+
 onMounted(async () => {
   window.addEventListener('scroll', handleScroll)
   if (isAuthenticated.value) {
@@ -145,46 +189,36 @@ onUnmounted(() => {
         <Menu class="w-5 h-5 text-blue-400" />
       </button>
 
-      <router-link to="/" class="flex items-center gap-2">
-        <img src="@/assets/logo/logo-icon.png" alt="NIOX Play" class="w-7 h-7 object-contain" />
-        <img src="@/assets/logo/logo-text.png" alt="NIOX Play" class="h-5 object-contain" />
+      <router-link to="/" class="flex items-center">
+        <img src="@/assets/logo/logo-icon.png" alt="NIOX Play" class="w-8 h-8 object-contain" />
       </router-link>
     </div>
 
-    <!-- Right: NX-Wallet Quick Pill + Status Badge + Search -->
-    <div class="flex items-center gap-2">
-      <!-- NX-Wallet Quick Pill -->
-      <router-link 
-        to="/wallet"
-        class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-gradient-to-r from-yellow-500/20 to-amber-500/20 text-yellow-300 border border-yellow-500/40 shadow-[0_0_12px_rgba(234,179,8,0.25)] active:scale-95 transition-all"
-      >
-        <Coins class="w-3.5 h-3.5 text-yellow-400 animate-pulse" />
-        <span class="text-[11px] font-extrabold tracking-wide">{{ isAuthenticated ? `${walletAmount} Coins` : 'Wallet' }}</span>
-      </router-link>
-
-      <!-- Connectivity Edge Badge + Bus QR Trigger -->
-      <button 
+    <!-- Right: Bus Wi-Fi / QR Code + Search -->
+    <div class="flex items-center gap-2 shrink-0">
+      <!-- Connected to Bus Wi-Fi: Bus Icon with Tick -->
+      <button
+        v-if="connectionState.isEdgeReachable"
         @click="openTravelWifiModal"
-        class="p-2 rounded-xl bg-blue-600/15 hover:bg-blue-600/25 border border-blue-500/30 text-blue-300 active:scale-95 transition-all"
-        title="Scan Bus Wi-Fi QR"
-        aria-label="Scan Bus Wi-Fi QR"
+        class="relative p-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.25)] active:scale-95 transition-all"
+        title="Connected to NioxPlay Bus Wi-Fi"
+        aria-label="Connected to NioxPlay Bus Wi-Fi"
       >
-        <QrCode class="w-4 h-4" />
+        <Bus class="w-4 h-4 text-emerald-400" />
+        <span class="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-emerald-500 border border-[#090a0f] flex items-center justify-center">
+          <Check class="w-2.5 h-2.5 text-white" stroke-width="3" />
+        </span>
       </button>
 
+      <!-- Not Connected: QR Code Scanner Button -->
       <button 
-        @click="triggerProbe" 
-        :class="[
-          'px-2 py-1 rounded-full text-[10px] font-extrabold flex items-center gap-1 border transition-all',
-          connectionState.isLocalBus 
-            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-[0_0_10px_rgba(16,185,129,0.3)] animate-pulse' 
-            : 'bg-blue-600/20 text-blue-300 border-blue-500/30'
-        ]"
-        title="Click to refresh local edge status"
+        v-else
+        @click="openTravelWifiModal"
+        class="p-2 rounded-xl bg-blue-600/15 hover:bg-blue-600/25 border border-blue-500/30 text-blue-300 active:scale-95 transition-all"
+        title="Connect to NioxPlay Free Wi-Fi"
+        aria-label="Connect to NioxPlay Free Wi-Fi"
       >
-        <Wifi v-if="connectionState.isLocalBus" class="w-3 h-3 text-emerald-400" />
-        <Cloud v-else class="w-3 h-3 text-blue-400" />
-        <span class="hidden sm:inline">{{ connectionState.isLocalBus ? '0-Data Wi-Fi' : 'Cloud' }}</span>
+        <QrCode class="w-4 h-4" />
       </button>
 
       <!-- Search Button -->
@@ -505,28 +539,117 @@ onUnmounted(() => {
       </div>
 
       <!-- ========================================================================= -->
-      <!-- 📄 DYNAMIC CMS POLICIES & LEGAL DOCUMENTS -->
+      <!-- 📱 MOBILE APP SECTIONS: PLATFORM, LEGAL & TRAVEL PROTECTION -->
       <!-- ========================================================================= -->
-      <div v-if="cmsPages.length > 0" class="p-3 rounded-2xl bg-slate-950/80 border border-white/5 space-y-2">
-        <div class="flex items-center justify-between px-0.5">
-          <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1.5">
-            <FileText class="w-3.5 h-3.5 text-blue-400" />
-            <span>Legal Policies &amp; Info</span>
-          </span>
-          <span class="text-[9px] font-bold text-slate-500">{{ cmsPages.length }} Docs</span>
+      <div class="space-y-3 pt-2 border-t border-white/10">
+        <!-- Platform -->
+        <div class="rounded-2xl bg-white/[0.03] border border-white/10 overflow-hidden">
+          <div class="px-3.5 py-2 border-b border-white/5 flex items-center justify-between bg-slate-950/60">
+            <span class="text-[10px] font-black uppercase tracking-widest text-blue-400">Platform</span>
+          </div>
+          <div class="divide-y divide-white/5">
+            <router-link
+              v-for="item in drawerPlatformPages"
+              :key="item.slug"
+              :to="`/page/${item.slug}`"
+              @click="closeSidebar"
+              class="flex items-center justify-between px-3.5 py-2.5 text-xs text-slate-200 hover:bg-white/5 active:bg-white/10 transition"
+            >
+              <span class="truncate pr-2">{{ item.title }}</span>
+              <ChevronRight class="w-3.5 h-3.5 text-slate-500 shrink-0" />
+            </router-link>
+            <button
+              type="button"
+              @click="openTakeBus()"
+              class="w-full flex items-center justify-between px-3.5 py-2.5 text-xs text-slate-200 hover:bg-white/5 active:bg-white/10 transition text-left"
+            >
+              <span>TakeBus Travel Portal</span>
+              <ExternalLink class="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            </button>
+            <button
+              type="button"
+              @click="openTakeBus('/food-halts')"
+              class="w-full flex items-center justify-between px-3.5 py-2.5 text-xs text-slate-200 hover:bg-white/5 active:bg-white/10 transition text-left"
+            >
+              <span>Highway Food Halts</span>
+              <ExternalLink class="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            </button>
+          </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-1.5 pt-1">
-          <router-link
-            v-for="pageItem in cmsPages"
-            :key="pageItem.slug"
-            :to="`/page/${pageItem.slug}`"
-            @click="closeSidebar"
-            class="p-2 rounded-xl bg-white/[0.04] hover:bg-blue-600/15 border border-white/5 hover:border-blue-500/30 text-[11px] font-medium text-slate-300 hover:text-white transition truncate block"
-            :title="pageItem.title"
-          >
-            {{ pageItem.title }}
-          </router-link>
+        <!-- Travel Protection -->
+        <div class="rounded-2xl bg-white/[0.03] border border-white/10 overflow-hidden">
+          <div class="px-3.5 py-2 border-b border-white/5 flex items-center justify-between bg-slate-950/60">
+            <span class="text-[10px] font-black uppercase tracking-widest text-emerald-400">Travel Protection</span>
+          </div>
+          <div class="divide-y divide-white/5">
+            <router-link
+              v-for="item in drawerTravelPolicies"
+              :key="item.slug"
+              :to="`/page/${item.slug}`"
+              @click="closeSidebar"
+              class="flex items-center justify-between px-3.5 py-2.5 text-xs text-slate-200 hover:bg-white/5 active:bg-white/10 transition"
+            >
+              <span class="truncate pr-2">{{ item.title }}</span>
+              <ChevronRight class="w-3.5 h-3.5 text-slate-500 shrink-0" />
+            </router-link>
+            <button
+              type="button"
+              @click="openEcosystemApp('creator')"
+              class="w-full flex items-center justify-between px-3.5 py-2.5 text-xs text-slate-200 hover:bg-white/5 active:bg-white/10 transition text-left"
+            >
+              <span>Creator Studio</span>
+              <ExternalLink class="w-3.5 h-3.5 text-pink-400 shrink-0" />
+            </button>
+            <button
+              type="button"
+              @click="openEcosystemApp('ads')"
+              class="w-full flex items-center justify-between px-3.5 py-2.5 text-xs text-slate-200 hover:bg-white/5 active:bg-white/10 transition text-left"
+            >
+              <span>NIOX Ads Portal</span>
+              <ExternalLink class="w-3.5 h-3.5 text-purple-400 shrink-0" />
+            </button>
+          </div>
+        </div>
+
+        <!-- Legal & Privacy -->
+        <div class="rounded-2xl bg-white/[0.03] border border-white/10 overflow-hidden">
+          <div class="px-3.5 py-2 border-b border-white/5 flex items-center justify-between bg-slate-950/60">
+            <span class="text-[10px] font-black uppercase tracking-widest text-slate-400 flex items-center gap-1.5">
+              <ShieldCheck class="w-3.5 h-3.5 text-emerald-400" />
+              <span>Legal &amp; Privacy</span>
+            </span>
+          </div>
+          <div class="divide-y divide-white/5">
+            <router-link
+              v-for="item in drawerLegalPages"
+              :key="item.slug"
+              :to="`/page/${item.slug}`"
+              @click="closeSidebar"
+              class="flex items-center justify-between px-3.5 py-2.5 text-xs text-slate-200 hover:bg-white/5 active:bg-white/10 transition"
+            >
+              <span class="truncate pr-2">{{ item.title }}</span>
+              <ChevronRight class="w-3.5 h-3.5 text-slate-500 shrink-0" />
+            </router-link>
+            <router-link
+              v-for="item in drawerCustomPages"
+              :key="item.slug"
+              :to="`/page/${item.slug}`"
+              @click="closeSidebar"
+              class="flex items-center justify-between px-3.5 py-2.5 text-xs text-slate-200 hover:bg-white/5 active:bg-white/10 transition"
+            >
+              <span class="truncate pr-2">{{ item.title }}</span>
+              <ChevronRight class="w-3.5 h-3.5 text-slate-500 shrink-0" />
+            </router-link>
+            <router-link
+              to="/delete-account"
+              @click="closeSidebar"
+              class="flex items-center justify-between px-3.5 py-2.5 text-xs text-red-400 hover:bg-red-500/10 active:bg-red-500/15 font-semibold transition"
+            >
+              <span>Delete Account</span>
+              <ChevronRight class="w-3.5 h-3.5 text-red-400/70 shrink-0" />
+            </router-link>
+          </div>
         </div>
       </div>
 
@@ -537,15 +660,15 @@ onUnmounted(() => {
         <div class="flex items-center justify-between">
           <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Zero-Data Edge Mode</span>
           <button 
-            @click="triggerProbe" 
+            @click="openTravelWifiModal" 
             class="text-[10px] font-extrabold text-blue-400 hover:underline flex items-center gap-1"
           >
-            <span>Scan Wi-Fi</span>
+            <span>Connect Free Wi-Fi</span>
             <Wifi class="w-3 h-3" :class="isProbing ? 'animate-spin' : ''" />
           </button>
         </div>
         <div class="flex items-center gap-2">
-          <div class="w-2 h-2 rounded-full" :class="connectionState.isLocalBus ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,1)]' : 'bg-blue-400'"></div>
+          <div class="w-2 h-2 rounded-full" :class="connectionState.isEdgeReachable ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,1)]' : 'bg-blue-400'"></div>
           <span class="text-xs font-semibold text-gray-200">{{ connectionState.badge }}</span>
         </div>
       </div>
@@ -564,7 +687,7 @@ onUnmounted(() => {
       </button>
 
       <div class="text-center mt-2">
-        <p class="text-[10px] text-gray-500 font-medium">NIOX Ecosystem Platform v2.4 • Made with ❤️</p>
+        <p class="text-[10px] text-gray-500 font-medium">© 2026 Nioxon Technology Private Limited</p>
       </div>
     </div>
   </div>

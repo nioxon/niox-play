@@ -58,7 +58,7 @@ const handleSignup = async () => {
       return
     }
 
-    router.push('/')
+    router.push('/wallet')
   } catch (error) {
     console.error('Signup failed:', error)
     errorMessage.value = error?.response?.data?.message || 'Verification failed. Please check the OTP.'

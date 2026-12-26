@@ -24,10 +24,10 @@ import { getMasterApiBase, openEcosystemApp } from '@/utils/ecosystem'
 const routes = [
   { path: '/', component: Home },
   { path: '/search', component: Search },
-  { path: '/myspace', component: MySpace },
-  { path: '/profile', component: MySpace },
-  { path: '/downloads', component: MySpace },
-  { path: '/wallet', component: Wallet },
+  { path: '/myspace', component: MySpace, meta: { requiresAuth: true } },
+  { path: '/profile', component: MySpace, meta: { requiresAuth: true } },
+  { path: '/downloads', component: MySpace, meta: { requiresAuth: true } },
+  { path: '/wallet', component: Wallet, meta: { requiresAuth: true } },
   { path: '/movies', component: MovieLists },
   { path: '/series', component: ShowLists },
   { path: '/masala', component: MasalaLists },
@@ -39,7 +39,7 @@ const routes = [
   { path: '/masala-show/:id', component: WatchMasala },
   { path: '/login', component: Login },
   { path: '/signup', component: Signup },
-  { path: '/watchlist', component: Watchlist },
+  { path: '/watchlist', component: Watchlist, meta: { requiresAuth: true } },
   
   // 🚌 TakeBus Travel Portal (forced external redirect to takebus.in / niox-tickets.test)
   { path: '/travel', component: Home, meta: { redirectTakeBusPath: '/' } },
@@ -70,7 +70,7 @@ const router = createRouter({
 })
 
 router.beforeEach(async (to, from, next) => {
-  const { user, setUser } = useAuth()
+  const { user, setUser, isAuthenticated } = useAuth()
 
   // 🔑 Intercept incoming Cross-App SSO Token
   const ssoToken = to.query.sso_token || to.query.token
@@ -106,6 +106,11 @@ router.beforeEach(async (to, from, next) => {
     )
     await openEcosystemApp('takebus', { path: mappedPath, user: user.value, sameTab: true })
     return false
+  }
+
+  // 🔒 Require login for protected personal routes (/myspace, /profile, /downloads, /wallet, /watchlist)
+  if (to.matched.some(record => record.meta?.requiresAuth) && !isAuthenticated.value) {
+    return next({ path: '/login', query: { redirect: to.fullPath }, replace: true })
   }
 
   return next()

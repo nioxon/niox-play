@@ -407,12 +407,17 @@ const handleSignOut = async () => {
 }
 
 onMounted(() => {
+  if (!isAuthenticated.value) {
+    router.replace({ path: '/login', query: { redirect: '/myspace' } })
+    return
+  }
   fetchAllUserData()
 })
 </script>
 
 <template>
   <div 
+    v-if="isAuthenticated"
     class="min-h-screen px-3 sm:px-6 md:px-12 pb-28 pt-20 md:pt-24 relative z-10 max-w-7xl mx-auto selection:bg-blue-600 selection:text-white"
     :style="{ paddingTop: 'max(84px, calc(72px + env(safe-area-inset-top, 0px)))' }"
   >

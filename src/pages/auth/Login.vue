@@ -171,7 +171,7 @@ const handleLogin = async () => {
     setUser(authenticatedUserData.value)
     await fetchWallet()
 
-    const redirectPath = route.query.redirect || '/'
+    const redirectPath = route.query.redirect || '/wallet'
     router.push(redirectPath)
   } catch (error) {
     console.error('Login failed:', error)
@@ -233,13 +233,13 @@ const handleProfileComplete = async () => {
     setUser(updatedUser)
     await fetchWallet()
 
-    const redirectPath = route.query.redirect || '/'
+    const redirectPath = route.query.redirect || '/wallet'
     router.push(redirectPath)
   } catch (err) {
     console.error('Failed to complete profile:', err)
     errorMessage.value = 'Could not save profile details. Proceeding to app...'
     setUser(authenticatedUserData.value)
-    router.push('/')
+    router.push('/wallet')
   } finally {
     loading.value = false
   }
